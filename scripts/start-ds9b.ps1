@@ -1,14 +1,15 @@
 param(
   [ValidateSet('raw','directo','pensante','liberado','duro','duro2','duro3','duro4','eros','eros2')] [string]$Modo = 'eros2',
-  [int]$Slots = 12,
-  [int]$Ctx = 65536,
+  [int]$Slots = 6,
+  [int]$Ctx = 32768,
   [int]$Puerto = 8099,
   [string]$ApiKey = '',
   [string]$Modelo = '',
   [double]$Temp = 0.45,
   [double]$TopP = 0.95,
   [double]$MinP = 0.05,
-  [double]$RepPen = 1.05
+  [double]$RepPen = 1.05,
+  [int]$Ngl = 24
 )
 $ErrorActionPreference = 'Continue'
 $raiz = Split-Path -Parent $PSScriptRoot
@@ -37,7 +38,7 @@ for ($w = 0; $w -lt 45; $w++) {
 $args = @('--model', $blob, '--host', '0.0.0.0', '--port', "$Puerto", '--no-webui', '--offline',
           '-c', "$Ctx", '-np', "$Slots", '--cont-batching', '--flash-attn', 'on',
           '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0',
-          '-ngl', '99', '-b', '512', '-ub', '256', '--threads', '12',
+          '-ngl', "$Ngl", '-b', '512', '-ub', '256', '--threads', '12',
           '--metrics', '--slots',
           '--temp', "$Temp", '--top-p', "$TopP", '--min-p', "$MinP", '--repeat-penalty', "$RepPen",
           '--log-file', $log)
