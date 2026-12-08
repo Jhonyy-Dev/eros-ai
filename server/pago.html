@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Confirmando el pago · Eros</title>
+<link rel="icon" href="/static/eros.jpg">
+<style>
+  :root{ --bg:#0b0b0c; --fg:#f2f2f3; --fg2:#9b9ba1; --line:#232326; --soft:#141416;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:radial-gradient(900px 500px at 50% -10%,#16161b,#0b0b0c 60%);color:var(--fg);
+    font:15px/1.6 var(--sans);display:grid;place-items:center;padding:26px}
+  .caja{width:100%;max-width:520px;border:1px solid #33333a;border-radius:18px;
+    background:linear-gradient(180deg,#15151a,#0c0c0e);box-shadow:0 30px 80px rgba(0,0,0,.7);padding:26px 24px 22px}
+  .marca{display:flex;align-items:center;gap:11px;margin-bottom:18px}
+  .logo{width:38px;height:38px;border-radius:50%;object-fit:contain;background:#000;border:1px solid var(--line)}
+  .marca b{display:block;line-height:1.2}
+  .marca small{color:var(--fg2);font-size:11.5px}
+  h1{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+  p{margin:0 0 12px;color:var(--fg2);font-size:14px}
+  .estado{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;
+    background:#101013;padding:13px 14px;margin:16px 0 14px}
+  .estado b{font-size:14px}
+  .estado small{display:block;color:var(--fg2);font-size:11.5px;font-family:var(--mono);margin-top:2px}
+  .aro{width:26px;height:26px;flex:0 0 26px;border-radius:50%;border:2px solid #33333a;border-top-color:var(--fg);
+    animation:gira .9s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  .aro.ok{animation:none;border-color:var(--fg);display:grid;place-items:center;font-size:13px;color:var(--fg)}
+  .aro.err{animation:none;border-color:#5a2a2e;color:#ff5a5a;display:grid;place-items:center;font-size:13px}
+  .datos{border-top:1px dashed #33333a;margin-top:14px;padding-top:12px;font-family:var(--mono);font-size:11.5px;color:var(--fg2);
+    display:grid;gap:5px}
+  .datos div{display:flex;justify-content:space-between;gap:10px}
+  .datos b{color:var(--fg);font-weight:600}
+  .acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  a.boton,button.boton{border:1px solid var(--line);border-radius:11px;padding:10px 15px;font-size:13.5px;
+    text-decoration:none;color:var(--fg);background:none;cursor:pointer;font-family:inherit}
+  a.boton:hover,button.boton:hover{border-color:var(--fg)}
+  a.principal{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
+  .ref{font-family:var(--mono);font-size:10.5px;color:#6d6d78;word-break:break-all;margin-top:14px}
+  .nota{font-size:12px;color:var(--fg2)}
+</style>
+</head>
+<body>
+<div class="caja">
+  <div class="marca">
+    <img class="logo" src="/static/eros.jpg" alt="Eros">
+    <div><b>Eros</b><small>pago de mensajes</small></div>
+  </div>
+
+  <h1 id="titulo">Confirmando el pago…</h1>
+  <p id="texto">Estamos esperando la confirmación de Stripe. No cierres esta pestaña: en cuanto se acredite, tus mensajes quedan disponibles.</p>
+
+  <div class="estado">
+    <div class="aro" id="aro"></div>
+    <div><b id="estado">consultando a Stripe</b><small id="detalle">esto puede tardar unos segundos</small></div>
+  </div>
+
+  <div class="datos" id="datos"></div>
+
+  <div class="acciones">
+    <a class="boton principal" href="/">Volver al chat</a>
+    <button class="boton" id="reintentar">Volver a comprobar</button>
+  </div>
+
+  <div class="ref" id="ref"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const sid = new URLSearchParams(location.search).get('sesion') || '';
+const miles = n => (n || 0).toLocaleString('es');
+let intentos = 0, terminado = false, espera = 2000;
+
+function pintar(d){
+  if (d.pagado){
+    terminado = true;
+    $('#aro').className = 'aro ok'; $('#aro').textContent = '✓';
+    $('#titulo').textContent = 'Pago confirmado';
+    $('#texto').textContent = 'Listo. Los mensajes ya están en tu cuenta y no vencen.';
+    $('#estado').textContent = '+' + miles(d.mensajes_agregados || d.mensajes) + ' mensajes acreditados';
+    $('#detalle').textContent = 'saldo actual: ' + miles(d.saldo) + ' mensajes comprados';
+    $('#datos').innerHTML =
+      '<div><span>plan</span><b>' + miles(d.mensajes) + ' mensajes</b></div>' +
+      '<div><span>pagado</span><b>US$ ' + (d.usd || 0).toFixed(2) + '</b></div>' +
+      '<div><span>estado</span><b>pagado</b></div>';
+    document.title = 'Pago confirmado · Eros';
+    setTimeout(() => { location.href = '/'; }, 4200);
+  }
+}
+
+async function consultar(){
+  if (!sid){
+    $('#aro').className = 'aro err'; $('#aro').textContent = '!';
+    $('#titulo').textContent = 'Falta el código del pago';
+    $('#texto').textContent = 'Volvé al chat y comprá desde el botón "Comprar tokens".';
+    return;
+  }
+  intentos++;
+  try {
+    const r = await fetch('/api/pago/estado?sid=' + encodeURIComponent(sid));
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401){
+      $('#aro').className = 'aro err'; $('#aro').textContent = '!';
+      $('#titulo').textContent = 'Entrá de nuevo con tu alias';
+      $('#texto').textContent = 'El pago quedó registrado a tu nombre, pero la sesión de la web venció. ' +
+        'Entrá con tu alias y tu clave: los mensajes aparecen apenas vuelvas al chat.';
+      $('#reintentar').style.display = 'none';
+      return;
+    }
+    if (!r.ok){
+      $('#estado').textContent = 'no pude confirmar';
+      $('#detalle').textContent = (d.detail || 'reintentando') + '';
+    } else if (d.pagado){
+      pintar(d);
+      return;
+    } else {
+      $('#estado').textContent = 'esperando el pago';
+      $('#detalle').textContent = 'estado en Stripe: ' + (d.estado || 'pendiente') + ' · intento ' + intentos;
+      $('#datos').innerHTML = d.mensajes
+        ? '<div><span>plan</span><b>' + miles(d.mensajes) + ' mensajes</b></div>' +
+          '<div><span>importe</span><b>US$ ' + (d.usd || 0).toFixed(2) + '</b></div>'
+        : '';
+    }
+  } catch(e){
+    $('#estado').textContent = 'sin conexión';
+    $('#detalle').textContent = 'reintentando…';
+  }
+  if (!terminado){
+    // la primera vez va rapido; si Stripe tarda, se espacia hasta 10 s para no castigar el servidor
+    espera = Math.min(10000, Math.round(espera * 1.25));
+    setTimeout(consultar, espera);
+  }
+}
+
+$('#reintentar').addEventListener('click', () => { espera = 1200; consultar(); });
+$('#ref').textContent = sid ? 'referencia del pago: ' + sid : '';
+consultar();
+</script>
+</body>
+</html>

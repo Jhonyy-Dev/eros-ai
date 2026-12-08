@@ -69,6 +69,44 @@
   .tarjeta-sol p{margin:10px 0 0;font-size:14.5px;line-height:1.5}
   .ts-pie{margin-top:11px;padding-top:9px;border-top:1px dashed #33333a;font-family:var(--mono);
     font-size:11.5px;color:var(--fg2)}
+
+  /* tienda de mensajes */
+  #tienda{position:fixed;inset:0;z-index:60;display:none;background:rgba(0,0,0,.66);padding:22px;overflow-y:auto}
+  #tienda.ver{display:flex;align-items:center;justify-content:center}
+  .tiendaCaja{width:100%;max-width:780px;border:1px solid #33333a;border-radius:18px;
+    background:linear-gradient(180deg,#15151a,#0b0b0d);box-shadow:0 30px 90px rgba(0,0,0,.75);animation:sube .18s ease-out both}
+  .tiendaCab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+    padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+  .tiendaCab b{display:block;font-size:17px;letter-spacing:-.01em}
+  .tiendaCab small{color:var(--fg2);font-size:12.5px}
+  #cerrarTienda{width:30px;height:30px;flex:0 0 30px;border-radius:9px;border:1px solid var(--line);color:var(--fg2);
+    display:grid;place-items:center;font-size:13px}
+  #cerrarTienda:hover{color:var(--fg);border-color:var(--fg)}
+  .planes{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 20px}
+  .plan{position:relative;text-align:left;border:1px solid #2c2c33;border-radius:14px;background:#101013;
+    padding:14px;cursor:pointer;transition:.15s;color:var(--fg)}
+  .plan:hover{border-color:#4a4a55;transform:translateY(-1px)}
+  .plan.sel{border-color:var(--fg);background:#17171c;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+  .plan .pNom{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--fg2)}
+  .plan .pPrecio{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:7px 0 3px;line-height:1}
+  .plan .pPrecio small{font-size:11.5px;font-weight:400;color:var(--fg2);margin-left:4px}
+  .plan .pMsg{font-size:14.5px;font-weight:600}
+  .plan .pMsg i{display:block;font-style:normal;font-size:11.5px;color:var(--fg2);font-weight:400;margin-top:3px}
+  .plan .pNota{font-size:11.5px;color:var(--fg2);margin-top:9px;border-top:1px dashed #2c2c33;padding-top:8px;min-height:28px}
+  .plan .pSello{position:absolute;top:11px;right:11px;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;
+    text-transform:uppercase;border:1px solid #4a4a55;border-radius:6px;padding:2px 6px;color:var(--fg)}
+  .tiendaPie{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:14px 20px 10px;border-top:1px solid var(--line)}
+  .tiendaPie .nota{font-size:11.5px;color:var(--fg2);max-width:40ch}
+  #pagar{background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px}
+  #pagar:hover{opacity:.9}
+  #pagar:disabled{opacity:.45}
+  .tiendaSaldo{font-family:var(--mono);font-size:11.5px;color:var(--fg2);padding:0 20px 16px}
+  @media (max-width:720px){
+    .planes{grid-template-columns:1fr;padding:14px}
+    .tiendaCab,.tiendaPie,.tiendaSaldo{padding-left:14px;padding-right:14px}
+    #tienda{padding:10px;align-items:flex-start}
+  }
   .mini:hover{border-color:var(--fg);color:var(--fg)}
   .quien{color:var(--fg);font-weight:600}
 
@@ -186,6 +224,24 @@
   </aside>
   <div id="cortina"></div>
   <div id="aviso"></div>
+
+  <div id="tienda" role="dialog" aria-modal="true" aria-labelledby="tiendaTit">
+    <div class="tiendaCaja">
+      <div class="tiendaCab">
+        <div>
+          <b id="tiendaTit">Comprar mensajes</b>
+          <small>Un mensaje es una respuesta completa de Eros. Se pagan una vez y no vencen.</small>
+        </div>
+        <button id="cerrarTienda" title="cerrar" aria-label="cerrar">✕</button>
+      </div>
+      <div class="planes" id="planes"></div>
+      <div class="tiendaPie">
+        <span class="nota">Pago seguro con Stripe · tarjeta, Apple Pay o Google Pay. Eros nunca ve tu tarjeta.</span>
+        <button id="pagar" disabled>Pagar</button>
+      </div>
+      <div class="tiendaSaldo" id="tiendaSaldo"></div>
+    </div>
+  </div>
 
   <div id="zona">
     <header>
@@ -356,23 +412,36 @@ async function estado(){
     const d = await (await fetch('/api/estado')).json();
     if (!d.sesion){ location.href = '/login'; return; }
     $('#quien').textContent = d.nombre;
-    $('#textoLimite').textContent = d.limite_dia;
+    $('#textoLimite').textContent = d.mensajes_por_clave || d.limite_dia;
+    const rest = d.cuota_por_clave ? d.restantes_clave : d.restantes_hoy;
+    const tope = d.cuota_por_clave ? d.mensajes_por_clave : d.limite_dia;
+    const extra = d.extra || 0;
     if (d.cuota_por_clave){
-      $('#cuota').innerHTML = '<b>' + d.restantes_clave + '</b> de ' + d.mensajes_por_clave + ' mensajes de esta clave';
-      $('#restantes').textContent = d.restantes_clave + ' / ' + d.mensajes_por_clave + ' (clave)';
+      $('#cuota').innerHTML = '<b>' + d.restantes_clave + '</b> de ' + tope + ' mensajes de esta clave' +
+        (extra > 0 ? ' + <b>' + miles(extra) + '</b> comprados' : '');
+      $('#restantes').textContent = d.restantes_clave + ' / ' + tope + ' (clave)' +
+        (extra > 0 ? ' + ' + miles(extra) : '');
     } else {
-      $('#cuota').innerHTML = '<b>' + d.restantes_hoy + '</b> de ' + d.limite_dia + ' disponibles hoy';
+      $('#cuota').innerHTML = '<b>' + d.restantes_hoy + '</b> de ' + tope + ' disponibles hoy' +
+        (extra > 0 ? ' + <b>' + miles(extra) + '</b> comprados' : '');
+      $('#restantes').textContent = d.restantes_hoy + ' / ' + tope + ' hoy' +
+        (extra > 0 ? ' + ' + miles(extra) : '');
     }
-    $('#barraUso').style.width = Math.round(100 * d.restantes_hoy / d.limite_dia) + '%';
-    $('#restantes').textContent = d.restantes_hoy + ' / ' + d.limite_dia + ' hoy';
+    $('#barraUso').style.width = Math.round(100 * Math.max(0, Math.min(1, rest / Math.max(1, tope)))) + '%';
     $('#tokens').textContent = d.usados_hoy + ' mensajes usados · ' + d.tokens_hoy.toLocaleString('es') + ' tokens';
     modeloVisible = d.modelo_visible;
     $('#modelo').textContent = d.modelo_visible;
     $('#modeloLado').textContent = d.modelo_visible;
     $('#btnPanel').style.display = d.es_admin ? 'grid' : 'none';
-    $('#enviar').disabled = d.restantes_hoy <= 0 || enviando;
+    $('#enviar').disabled = rest <= 0 || enviando;
     if (d.respaldo_local && (d.backend === 'openrouter')) franja('');
-    if (d.restantes_hoy <= 0) aviso('Llegaste a tus ' + d.limite_dia + ' mensajes de hoy. Se reinician a medianoche.', 9000);
+    const seGasto = 'Se gastaron los mensajes de esta clave. Comprá más en la tienda o pedile otra al profe.';
+    if (d.cuota_por_clave && rest <= 0){
+      if ($('#franja').textContent !== seGasto) franja(seGasto);
+    } else if ($('#franja').textContent === seGasto){
+      franja('');
+    }
+    if (rest <= 0 && !d.cuota_por_clave) aviso('Llegaste a tus ' + tope + ' mensajes de hoy. Se reinician a medianoche.', 9000);
   } catch(e){ $('#cuota').textContent = 'sin conexión con Eros'; }
 }
 
@@ -546,13 +615,106 @@ async function pedirServicio(tipo, etiqueta){
   } catch(e){ aviso('No se pudo enviar la solicitud. Intenta otra vez.'); }
 }
 
+/* ---------------------------------------------------------------- tienda de mensajes */
+let planesTienda = [], planElegido = null, tiendaAbierta = false;
+function miles(n){ return (n || 0).toLocaleString('es'); }
+
+function pintarPlanes(saldo){
+  $('#planes').innerHTML = planesTienda.map(p =>
+    '<button class="plan" data-plan="' + esc(p.id) + '" type="button">' +
+      (p.destacado ? '<span class="pSello">más elegido</span>' : '') +
+      '<div class="pNom">' + esc(p.nombre) + '</div>' +
+      '<div class="pPrecio">US$ ' + p.usd + '<small>pago único</small></div>' +
+      '<div class="pMsg">' + miles(p.mensajes) + ' mensajes<i>' + p.por_dolar + ' mensajes por dólar</i></div>' +
+      '<div class="pNota">' + esc(p.nota) + '</div>' +
+    '</button>').join('');
+  const def = planesTienda.find(p => p.destacado) || planesTienda[0];
+  elegirPlan(def ? def.id : null);
+  $('#tiendaSaldo').textContent = saldo > 0
+    ? 'saldo actual: ' + miles(saldo) + ' mensajes comprados sin usar'
+    : 'todavía no compraste mensajes';
+}
+
+function elegirPlan(id){
+  planElegido = id || null;
+  document.querySelectorAll('.plan').forEach(b => b.classList.toggle('sel', b.dataset.plan === planElegido));
+  const p = planesTienda.find(x => x.id === planElegido);
+  const b = $('#pagar');
+  if (!p){ b.disabled = true; b.textContent = 'Pagar'; return; }
+  b.disabled = false;
+  b.textContent = 'Pagar US$ ' + p.usd + ' con Stripe';
+}
+
+async function abrirTienda(){
+  $('#tienda').classList.add('ver');
+  tiendaAbierta = true;
+  $('#planes').innerHTML = '<div class="nota" style="padding:6px">cargando planes…</div>';
+  $('#pagar').disabled = true; $('#pagar').textContent = 'Pagar';
+  try {
+    const d = await (await fetch('/api/precios')).json();
+    planesTienda = d.planes || [];
+    if (!planesTienda.length){ $('#planes').innerHTML = '<div class="nota">La tienda no está disponible ahora.</div>'; return; }
+    if (d.activo === false){
+      $('#planes').innerHTML = '<div class="nota" style="padding:6px">Los pagos todavía no están habilitados. ' +
+        'Pedile los mensajes al profe por ahora.</div>';
+      return;
+    }
+    pintarPlanes(d.saldo || 0);
+  } catch(e){
+    $('#planes').innerHTML = '<div class="nota" style="padding:6px">No se pudo cargar la tienda. Intenta otra vez.</div>';
+  }
+}
+
+function cerrarTienda(){
+  $('#tienda').classList.remove('ver');
+  tiendaAbierta = false;
+}
+
+async function pagar(){
+  const p = planesTienda.find(x => x.id === planElegido);
+  if (!p) return;
+  const b = $('#pagar');
+  b.disabled = true;
+  b.textContent = 'Abriendo Stripe…';
+  try {
+    const r = await fetch('/api/pago/checkout', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ plan: planElegido }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url){
+      aviso(d.detail || 'No se pudo abrir el pago. Intenta otra vez.', 9000);
+      b.disabled = false;
+      b.textContent = 'Pagar US$ ' + p.usd + ' con Stripe';
+      return;
+    }
+    location.href = d.url;                 // la pasarela la sirve Stripe, no Eros
+  } catch(e){
+    aviso('No se pudo abrir el pago. Intenta otra vez.', 9000);
+    b.disabled = false;
+    b.textContent = 'Pagar US$ ' + p.usd + ' con Stripe';
+  }
+}
+
+$('#cerrarTienda').addEventListener('click', cerrarTienda);
+$('#tienda').addEventListener('click', e => { if (e.target.id === 'tienda') cerrarTienda(); });
+$('#planes').addEventListener('click', e => {
+  const b = e.target.closest('.plan');
+  if (b) elegirPlan(b.dataset.plan);
+});
+$('#pagar').addEventListener('click', pagar);
+
+
 function autoAlto(){ const t = $('#entrada'); t.style.height='auto'; t.style.height = Math.min(190, t.scrollHeight) + 'px'; }
 function cerrarLado(){ $('#lado').classList.remove('abierto'); $('#cortina').classList.remove('ver'); }
 
 $('#enviar').onclick = () => enviando ? ctrl.abort() : enviar();
 
 $('#pedirApi').addEventListener('click', () => pedirServicio('api', 'la API'));
-$('#pedirTokens').addEventListener('click', () => pedirServicio('tokens', 'comprar tokens'));
+$('#pedirTokens').addEventListener('click', () => {
+  // queda anotado en el panel que este alumno quiso comprar (aunque no llegue a pagar)
+  fetch('/api/solicitud', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ tipo: 'tokens' }) }).catch(() => {});
+  abrirTienda();
+});
 
 $('#entrada').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); enviar(); } });
 $('#entrada').addEventListener('input', autoAlto);
@@ -577,6 +739,7 @@ document.addEventListener('click', async e => {
   if (rg){ const t = rg.closest('.turno'); const textos = t.querySelector('.cuerpo').innerText; t.remove(); enviar(true); }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && tiendaAbierta){ cerrarTienda(); return; }
   if (e.key === 'Escape' && enviando) ctrl.abort();
   if (e.key === 'k' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); $('#nuevo').click(); }
 });
@@ -585,6 +748,12 @@ $('#tarjetas').addEventListener('click', e => {
   const b = e.target.closest('.tarjeta'); if (!b) return;
   $('#entrada').value = b.querySelector('span').textContent.replace(/^«|»$/g,''); autoAlto(); enviar();
 });
+
+// si Stripe devuelve al alumno con el pago cancelado
+if (new URLSearchParams(location.search).get('pago') === 'cancelado'){
+  aviso('Pago cancelado: no se cobró nada.', 9000);
+  history.replaceState({}, '', '/');
+}
 
 pintarLista(); hilo(true); autoAlto(); estado(); setInterval(estado, 30000);
 </script>

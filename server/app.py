@@ -29,6 +29,7 @@ if str(RAIZ) not in sys.path:
 
 from config import models          # noqa: E402
 from motor import llm              # noqa: E402
+from server import pagos           # noqa: E402
 
 DATOS = pathlib.Path(os.environ.get("DATOS_DIR") or (RAIZ / "datos")).resolve()
 ARCHIVO_USO = DATOS / "uso.json"
@@ -80,11 +81,16 @@ def cargar_env() -> dict:
                 continue
             k, v = linea.split("=", 1)
             cfg[k.strip()] = v.strip().strip('"').strip("'")
+            # las claves de pago las lee el modulo de pagos del entorno: se copian sin pisar lo de Render
+            if k.strip() in ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY"):
+                os.environ.setdefault(k.strip(), cfg[k.strip()])
     # en la nube la configuracion viene por variables de entorno, no por archivo
     for k in ("API_KEY", "MODELO_ACTIVO", "BACKEND", "FALLBACK_LOCAL", "OPENROUTER_URL", "HTTP_REFERER",
               "MAX_TOKENS", "MAX_MENSAJES_CONTEXTO", "MAX_TOKENS_CONTEXTO", "LIMITE_MENSAJES_DIA",
               "LIMITE_MENSAJES_MINUTO", "ALUMNOS", "SESSION_SECRET", "PUERTO", "LOCAL_URL", "LOCAL_KEY",
-              "ENABLE_STUDENT_API_KEYS", "ADMIN_USER", "ADMIN_CLAVE"):
+              "ENABLE_STUDENT_API_KEYS", "ADMIN_USER", "ADMIN_CLAVE", "MENSAJES_POR_CLAVE",
+              "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY",
+              "COSTO_MENSAJE_USD", "URL_PUBLICA"):
         v = os.environ.get(k)
         if v:
             cfg[k] = v
@@ -836,16 +842,18 @@ def comprobar_limites(u: dict, nombre: str):
     tope_min = int(CFG.get("LIMITE_MENSAJES_MINUTO") or 10)
     codigo = clave_con_cuota(nombre)
     if codigo:
-        # la clave se gasta UNA vez: 10 mensajes y pidio otra
+        # la clave se gasta UNA vez: 10 mensajes y pidio otra (o compra mas)
         tope_clave = int(CFG.get("MENSAJES_POR_CLAVE") or 10)
         usados = leer_claves_uso().get(codigo, {}).get("mensajes", 0)
-        if usados >= tope_clave:
+        if usados >= tope_clave and pagos.saldo(nombre) <= 0:
             raise HTTPException(429, "Esta clave ya uso sus " + str(tope_clave) +
-                                " mensajes. Pedile otra al profe para seguir. (Tus respuestas quedan guardadas.)")
+                                " mensajes. Compra mas mensajes en la tienda (boton Comprar tokens) o "
+                                "pedile otra clave al profe. (Tus respuestas quedan guardadas.)")
     else:
         usado_dia = u["alumnos"].get(nombre, {}).get("mensajes", 0)
-        if usado_dia >= tope_dia:
-            raise HTTPException(429, "Llegaste a tus " + str(tope_dia) + " mensajes de hoy. Se reinician a medianoche.")
+        if usado_dia >= tope_dia and pagos.saldo(nombre) <= 0:
+            raise HTTPException(429, "Llegaste a tus " + str(tope_dia) + " mensajes de hoy. Se reinician a medianoche "
+                                "o compra mas mensajes en la tienda.")
     m = u["minuto"].get(nombre) or {}
     if m.get("minuto") == ahora_min() and m.get("n", 0) >= tope_min:
         raise HTTPException(429, "Vas muy rápido: máximo " + str(tope_min) + " mensajes por minuto. Espera unos segundos.")
@@ -867,6 +875,9 @@ def devolver_mensaje(nombre: str) -> None:
         if uso_c.get(codigo, {}).get("mensajes"):
             uso_c[codigo]["mensajes"] -= 1
             guardar_claves_uso(uso_c)
+            # si ese mensaje salio del saldo comprado, el credito vuelve
+            if uso_c[codigo]["mensajes"] >= int(CFG.get("MENSAJES_POR_CLAVE") or 10):
+                pagos.devolver(nombre)
 
 
 def anotar(u: dict, nombre: str) -> None:
@@ -887,6 +898,12 @@ def anotar(u: dict, nombre: str) -> None:
         reg_c["mensajes"] = reg_c.get("mensajes", 0) + 1
         reg_c["ultima"] = reg["ultima"]
         guardar_claves_uso(uso_c)
+        # la clave ya esta gastada: este mensaje sale del saldo comprado
+        if reg_c["mensajes"] > int(CFG.get("MENSAJES_POR_CLAVE") or 10):
+            pagos.gastar(nombre)
+    elif reg["mensajes"] > int(CFG.get("LIMITE_MENSAJES_DIA") or 100):
+        # sin clave (admin): los mensajes de mas salen del saldo comprado
+        pagos.gastar(nombre)
 
 
 def sumar_tokens(nombre: str, entrada: int, salida: int, costo: float = 0.0) -> None:
@@ -1386,6 +1403,7 @@ def estado(req: Request):
     clave_cta = clave_con_cuota(nombre or "") if nombre else None
     tope_clave = int(CFG.get("MENSAJES_POR_CLAVE") or 10)
     usados_clave = leer_claves_uso().get(clave_cta or "", {}).get("mensajes", 0)
+    extra = pagos.saldo(nombre or "")
     return {
         "sesion": bool(nombre),
         "nombre": nombre,
@@ -1408,7 +1426,10 @@ def estado(req: Request):
         "cuota_por_clave": bool(clave_cta),
         "mensajes_por_clave": tope_clave,
         "usados_clave": usados_clave,
-        "restantes_clave": max(0, tope_clave - usados_clave) if clave_cta else None,
+        "restantes_clave": (max(0, tope_clave - usados_clave) + extra) if clave_cta else None,
+        "extra": extra,
+        "comprados": pagos.comprados(nombre or ""),
+        "pagos_activos": pagos.activo(),
     }
 
 
@@ -1553,7 +1574,118 @@ def diagnostico(req: Request):
     }
 
 
+# ---------------------------------------------------------------- pagos (Stripe)
+
+def base_publica(req: Request) -> str:
+    """URL del sitio para volver despues de pagar. Se puede fijar con URL_PUBLICA."""
+    fija = (CFG.get("URL_PUBLICA") or "").strip()
+    if fija:
+        return fija.rstrip("/")
+    host = (req.headers.get("host") or "").split(",")[0].strip()[:100]
+    esquema = "https" if es_seguro(req) else "http"
+    return esquema + "://" + host
+
+
+@app.get("/api/precios")
+def api_precios(req: Request):
+    alias = sesion(req) or ""
+    return {"planes": pagos.publicos(), "moneda": "USD", "activo": pagos.activo(),
+            "saldo": pagos.saldo(alias), "comprados": pagos.comprados(alias)}
+
+
+@app.post("/api/pago/checkout")
+async def pago_checkout(req: Request, body: dict = Body(...)):
+    """Abre la pasarela de Stripe para el plan elegido. La tarjeta nunca pasa por Eros."""
+    nombre = sesion(req)
+    if not nombre:
+        raise HTTPException(401, "sesion vencida, volvé a entrar")
+    puerta(req, "pago")
+    limitar("p:" + ip_real(req), int(CFG.get("TOPE_PAGO_MINUTO") or 10), 60, "pago")
+    plan = str(body.get("plan") or "")[:40]
+    try:
+        s = pagos.crear_checkout(nombre, plan, base_publica(req))
+    except pagos.ErrorPago as e:
+        seguro("pago rechazado " + nombre + " " + plan + " -> " + e.mensaje)
+        raise HTTPException(400, e.mensaje)
+    seguro("checkout " + str(s["id"]) + " " + nombre + " " + plan)
+    return {"url": s["url"], "sesion": s["id"], "usd": s["usd"], "mensajes": s["mensajes"]}
+
+
+@app.get("/api/pago/estado")
+def pago_estado(req: Request, sid: str = ""):
+    """La web pregunta por el pago; el servidor le pregunta a Stripe (nunca al navegador)."""
+    quien = sesion(req)
+    if not quien:
+        raise HTTPException(401, "sesion vencida, volvé a entrar")
+    puerta(req, "pago_estado")
+    try:
+        e = pagos.estado_sesion(sid)
+    except pagos.ErrorPago as ex:
+        raise HTTPException(400, ex.mensaje)
+    if e.get("alias") and not misma(e["alias"], quien):
+        seguro("pago ajeno: " + quien + " quiso ver " + str(e.get("alias")))
+        raise HTTPException(403, "ese pago no es tuyo")
+    r = {"estado": e["estado"], "pagado": e["pagado"], "usd": e["monto"],
+         "mensajes": e["mensajes"], "saldo": pagos.saldo(quien),
+         "comprados": pagos.comprados(quien)}
+    if e["pagado"]:
+        a = pagos.acreditar(e["id"], quien, e["plan"], e["mensajes"], e["monto"], "consulta")
+        r.update({"acreditado": a["nuevo"], "mensajes_agregados": a["mensajes"], "saldo": a["saldo"]})
+    return r
+
+
+@app.post("/api/stripe/webhook")
+async def stripe_webhook(req: Request):
+    """Aviso firmado de Stripe. Se verifica con HMAC y se acredita una sola vez."""
+    cuerpo = await req.body()
+    firma = req.headers.get("stripe-signature") or ""
+    if not pagos.firma_ok(cuerpo, firma):
+        seguro("stripe webhook firma invalida " + ip_real(req))
+        raise HTTPException(400, "firma invalida")
+    try:
+        evento = json.loads(cuerpo.decode("utf-8"))
+    except Exception:
+        raise HTTPException(400, "json invalido")
+    tipo = str(evento.get("type") or "")
+    if tipo in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        obj = ((evento.get("data") or {}).get("object") or {})
+        if obj.get("payment_status") == "paid" or tipo.endswith("async_payment_succeeded"):
+            meta = obj.get("metadata") or {}
+            alias, plan = meta.get("alias"), meta.get("plan")
+            if alias and plan:
+                try:
+                    r = pagos.acreditar(obj.get("id") or "", alias, plan, int(meta.get("mensajes") or 0),
+                                        (obj.get("amount_total") or 0) / 100, "webhook")
+                    seguro("pago webhook " + ("acreditado " if r["nuevo"] else "repetido ") +
+                           str(alias) + " " + str(plan))
+                except pagos.ErrorPago as e:
+                    seguro("pago webhook error " + e.mensaje)
+    return {"recibido": True}
+
+
+@app.get("/pago", response_class=HTMLResponse)
+def vista_pago():
+    return (RAIZ / "server" / "pago.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/admin/ventas")
+def admin_ventas(req: Request):
+    solo_admin(req)
+    u = leer_uso()
+    servidos = sum(v.get("mensajes", 0) for v in u["alumnos"].values())
+    costo_real = float(u.get("costo_total") or 0.0)
+    medido = (costo_real / servidos) if servidos else 0.0
+    estimado = float(CFG.get("COSTO_MENSAJE_USD") or 0.006)
+    r = pagos.resumen(medido if medido > 0 else estimado)
+    r["costo_medido"] = round(medido, 6)
+    r["mensajes_servidos"] = servidos
+    r["costo_real_servido"] = round(costo_real, 6)
+    r["webhook_configurado"] = bool(pagos.webhook_secreto())
+    return r
+
+
 @app.post("/api/chat")
+
 async def chat(req: Request, body: dict = Body(...)):
     nombre = sesion(req)
     if not nombre:
@@ -1816,6 +1948,12 @@ async def chat(req: Request, body: dict = Body(...)):
 
     return StreamingResponse(generador(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+try:
+    pagos.iniciar_reconciliacion()
+except Exception:
+    pass
 
 
 if __name__ == "__main__":
