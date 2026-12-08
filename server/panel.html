@@ -83,6 +83,10 @@
   <div class="alta"><span class="nota" id="ventaNota">—</span></div>
   <div class="alta"><span class="nota" id="stripeEstado">—</span></div>
 
+  <h2>claves de API vendidas</h2>
+  <table><thead><tr><th>fecha</th><th>alumno</th><th>plan</th><th>clave</th><th>usadas</th><th>total</th></tr></thead><tbody id="apiClaves"></tbody></table>
+  <div class="alta"><span class="nota">Cada compra de API da una clave distinta. El alumno la usa en VS Code, Hermes o Cline con <span class="mono">Authorization: Bearer …</span>.</span></div>
+
   <h2>seguridad</h2>
   <div class="tarjetas" id="segTarjetas"></div>
   <div class="alta"><button id="cerrarSesiones">Cerrar todas las sesiones de admin</button></div>
@@ -163,6 +167,13 @@ async function pintarVentas(){
         ' caracteres · pagos ' + (d.activo ? 'HABILITADOS' : 'apagados') +
         ' · webhook ' + (s.webhook_presente ? 'configurado' : 'sin configurar (no hace falta)');
     }
+    const claves = d.api || [];
+    $('#apiClaves').innerHTML = claves.length ? claves.map(x =>
+      '<tr><td class="mono">' + (x.creada || '') + '</td><td>' + (x.alias || '') + '</td><td>' + (x.nombre || '') +
+      '</td><td class="mono" style="font-size:11px">' + (x.clave || '').slice(0, 18) + '… ' +
+      '<button data-copiar_api="' + (x.clave || '') + '">copiar</button></td>' +
+      '<td class="mono">' + num(x.usados) + '</td><td class="mono">' + num(x.peticiones) + '</td></tr>').join('')
+      : '<tr><td colspan="6">todavía no se vendió ninguna clave de API</td></tr>';
   } catch(e){}
 }
 function decir(t, ms = 6000){ const o = $('#ok'); o.textContent = t; o.style.display = 'block'; clearTimeout(o._t); o._t = setTimeout(() => o.style.display = 'none', ms); }
@@ -265,6 +276,8 @@ document.addEventListener('click', async e => {
   }
   const bl = e.target.closest('[data-borrar_llave]');
   if (bl) { const j = await api('/api/admin/llave/borrar', { codigo: bl.dataset.borrar_llave }); if (j) { decir('llave borrada: ' + j.borrada); pintar(); } }
+  const ca = e.target.closest('[data-copiar_api]');
+  if (ca) { await copiar(ca.dataset.copiar_api); decir('clave de API copiada:\n' + ca.dataset.copiar_api); }
 });
 $('#nuevoNombre').addEventListener('keydown', e => { if (e.key === 'Enter') $('#crear').click(); });
 pintar(); setInterval(pintar, 10000);

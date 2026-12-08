@@ -102,6 +102,7 @@ for _clave in ("ADMIN_USER", "ADMIN_CLAVE"):
     if CFG.get(_clave):
         CFG[_clave] = limpio_valor(CFG[_clave])
 SECRETO = (CFG.get("SESSION_SECRET") or "eros-secreto").encode()
+pagos.usar_secreto(SECRETO.decode())
 COOKIE = "eros_sesion"
 COOKIE_ADMIN = "eros_admin"
 
@@ -1428,6 +1429,7 @@ def estado(req: Request):
         "usados_clave": usados_clave,
         "restantes_clave": (max(0, tope_clave - usados_clave) + extra) if clave_cta else None,
         "extra": extra,
+        "api": pagos.saldo_api(nombre or ""),
         "comprados": pagos.comprados(nombre or ""),
         "pagos_activos": pagos.activo(),
     }
@@ -1589,8 +1591,9 @@ def base_publica(req: Request) -> str:
 @app.get("/api/precios")
 def api_precios(req: Request):
     alias = sesion(req) or ""
-    return {"planes": pagos.publicos(), "moneda": "USD", "activo": pagos.activo(),
-            "saldo": pagos.saldo(alias), "comprados": pagos.comprados(alias)}
+    return {**pagos.catalogo(), "moneda": "USD", "activo": pagos.activo(),
+            "saldo": pagos.saldo(alias), "saldo_api": pagos.saldo_api(alias),
+            "comprados": pagos.comprados(alias)}
 
 
 @app.post("/api/pago/checkout")
@@ -1625,12 +1628,19 @@ def pago_estado(req: Request, sid: str = ""):
     if e.get("alias") and not misma(e["alias"], quien):
         seguro("pago ajeno: " + quien + " quiso ver " + str(e.get("alias")))
         raise HTTPException(403, "ese pago no es tuyo")
-    r = {"estado": e["estado"], "pagado": e["pagado"], "usd": e["monto"],
-         "mensajes": e["mensajes"], "saldo": pagos.saldo(quien),
+    plan_real = pagos.plan_por_id(e.get("plan") or "")
+    tipo = (plan_real or {}).get("tipo", "chat")
+    r = {"estado": e["estado"], "vivo": e["vivo"], "pagado": e["pagado"], "usd": e["monto"],
+         "mensajes": e["mensajes"], "tipo": tipo,
+         "plan": (plan_real or {}).get("nombre", ""),
+         "saldo": pagos.saldo(quien), "saldo_api": pagos.saldo_api(quien),
          "comprados": pagos.comprados(quien)}
     if e["pagado"]:
         a = pagos.acreditar(e["id"], quien, e["plan"], e["mensajes"], e["monto"], "consulta")
-        r.update({"acreditado": a["nuevo"], "mensajes_agregados": a["mensajes"], "saldo": a["saldo"]})
+        r.update({"acreditado": a["nuevo"], "mensajes_agregados": a["mensajes"],
+                  "saldo": pagos.saldo(quien), "saldo_api": pagos.saldo_api(quien)})
+        if tipo == "api":
+            r["clave_api"] = pagos.clave_api(quien, e["id"])
     return r
 
 
@@ -1687,7 +1697,106 @@ def admin_ventas(req: Request):
                    "clave_largo": len(clave),
                    "parece_secreta": clave.startswith("sk_"),
                    "webhook_presente": bool(pagos.webhook_secreto())}
+    r["api"] = pagos.ventas_api()
     return r
+
+
+# ---------------------------------------------------------------- API para IDE (clave por compra)
+
+def _token_api(req: Request) -> str:
+    cab = req.headers.get("authorization") or ""
+    if cab.lower().startswith("bearer "):
+        return cab[7:].strip()
+    return (req.headers.get("x-api-key") or "").strip()
+
+
+def _mensajes_api(body: dict) -> list:
+    crudos = body.get("mensajes") or body.get("messages") or []
+    limpios = []
+    for m in crudos if isinstance(crudos, list) else []:
+        if not isinstance(m, dict):
+            continue
+        rol = m.get("role")
+        texto = m.get("content")
+        if isinstance(texto, list):                      # formato OpenAI con partes
+            texto = " ".join(str(p.get("text") or "") for p in texto if isinstance(p, dict))
+        if rol in ("user", "assistant") and str(texto or "").strip():
+            limpios.append({"role": rol, "content": str(texto)[:12000]})
+    return recortar_historial(limpios)
+
+
+async def _api_responder(req: Request, body: dict, formato: str):
+    token = _token_api(req)
+    if not token:
+        raise HTTPException(401, "Falta la clave: mandala en Authorization: Bearer eros_...")
+    venta = pagos.sesion_por_clave(token)
+    if not venta:
+        raise HTTPException(401, "Esa clave de API no existe o no está paga.")
+    puerta(req, "api")
+    limitar("k:" + venta["sesion"], int(CFG.get("TOPE_API_MINUTO") or 30), 60, "api")
+    limite = int(venta["peticiones"] or 0)
+    usados = pagos.usos_api(venta["sesion"])
+    if usados >= limite:
+        raise HTTPException(429, "Esta clave de API ya uso sus " + str(limite) +
+                            " peticiones. Compra otra en la tienda de Eros.")
+    mensajes = _mensajes_api(body)
+    if not mensajes or mensajes[-1]["role"] != "user":
+        raise HTTPException(400, "Manda al menos un mensaje del usuario en 'messages'.")
+    max_tokens = max(64, min(int(body.get("max_tokens") or CFG.get("MAX_TOKENS") or 4096),
+                             int(CFG.get("MAX_TOKENS") or 4096)))
+    conversacion = ([{"role": "system", "content": PERSONA}] + mensajes +
+                    [{"role": "system", "content": RECORDATORIO}])
+    texto, modelo, entrada, salida, costo = "", "", 0, 0, 0.0
+    async for ev in llm.stream_con_respaldo(conversacion, CFG, max_tokens=max_tokens):
+        if "t" in ev:
+            texto += ev["t"]
+        elif "uso" in ev:
+            entrada += ev["uso"].get("entrada", 0)
+            salida += ev["uso"].get("salida", 0)
+            costo += ev["uso"].get("costo", 0.0)
+        elif "backend" in ev:
+            modelo = ev.get("modelo") or ""
+        elif "error" in ev:
+            raise HTTPException(502, "El modelo no respondió: " + str(ev.get("error"))[:160])
+    texto = sin_titubeos(limpia_cierre(saca_muletilla_inicial(desenfunda(arregla_cercas(texto))))).strip()
+    if not texto:
+        raise HTTPException(502, "El modelo quedó en blanco. Probá otra vez.")
+    pagos.usar_api(venta["sesion"])
+    sumar_tokens(venta["alias"], entrada, salida, costo)
+    restantes = max(0, limite - usados - 1)
+    if formato == "openai":
+        return {"id": "chatcmpl-" + secrets.token_hex(8), "object": "chat.completion",
+                "created": int(time.time()), "model": "eros-ai",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": texto},
+                             "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": entrada, "completion_tokens": salida,
+                          "total_tokens": entrada + salida}}
+    return {"respuesta": texto, "modelo": modelo or "eros-ai", "restantes": restantes,
+            "peticiones": limite, "usados": usados + 1,
+            "uso": {"entrada": entrada, "salida": salida, "costo": round(costo, 6)}}
+
+
+@app.post("/api/v1/chat")
+async def api_v1_chat(req: Request, body: dict = Body(...)):
+    """API simple para Hermes o scripts: {'messages': [...]} -> {'respuesta': ...}"""
+    return await _api_responder(req, body, "simple")
+
+
+@app.post("/v1/chat/completions")
+async def api_openai(req: Request, body: dict = Body(...)):
+    """Mismo motor, formato OpenAI: sirve para VS Code, Continue, Cline y cualquier cliente."""
+    return await _api_responder(req, body, "openai")
+
+
+@app.get("/api/v1/estado")
+def api_v1_estado(req: Request):
+    venta = pagos.sesion_por_clave(_token_api(req))
+    if not venta:
+        raise HTTPException(401, "clave de API inválida")
+    usados = pagos.usos_api(venta["sesion"])
+    return {"alias": venta["alias"], "plan": venta["nombre"], "peticiones": venta["peticiones"],
+            "usados": usados, "restantes": max(0, int(venta["peticiones"]) - usados),
+            "modelo": "eros-ai", "endpoint": "/v1/chat/completions"}
 
 
 @app.post("/api/chat")

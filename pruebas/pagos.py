@@ -41,20 +41,25 @@ def ok(que: str, condicion: bool, detalle: str = ""):
 # ---------------------------------------------------------------- 1) precios
 print("[precios]")
 planes = pagos.publicos()
-ok("hay 4 planes", len(planes) == 4, len(planes))
-ok("un plan esta destacado", sum(1 for p in planes if p["destacado"]) == 1)
-por_dolar = [p["por_dolar"] for p in planes]
-ok("el precio por dolar sube con el plan", por_dolar == sorted(por_dolar), por_dolar)
+ok("hay 8 planes (4 chat + 4 api)", len(planes) == 8, len(planes))
+ok("un plan de cada tipo esta destacado",
+   sum(1 for p in planes if p["destacado"]) == 2)
+chat = [p for p in planes if p["tipo"] == "chat"]
+precios_msg = [p["por_mensaje"] for p in chat]
+ok("el precio por mensaje baja con el plan", precios_msg == sorted(precios_msg, reverse=True), precios_msg)
+ok("todos los planes regalan y el regalo crece",
+   all(p["regalo"] > 0 for p in planes) and
+   [p["regalo"] for p in chat] == sorted(p["regalo"] for p in chat), [p["regalo"] for p in chat])
 costos = {}
 for p in planes:
-    costo_modelo = p["mensajes"] * 0.006
+    costo_modelo = p["mensajes"] * (0.006 if p["tipo"] == "chat" else 0.02)
     comision = p["usd"] * 0.029 + 0.30
     neto = p["usd"] - comision - costo_modelo
     costos[p["id"]] = round(neto, 2)
-    ok("el plan " + p["id"] + " deja ganancia", neto > 0,
-       "neto US$ %.2f" % neto)
+    ok("el plan " + p["id"] + " deja mas del 50%", neto / p["usd"] > 0.5,
+       "neto US$ %.2f (%.0f%%)" % (neto, 100 * neto / p["usd"]))
 ok("el plan grande deja mas ganancia total que el chico",
-   costos["senior"] > costos["aprendiz"], costos)
+   costos["senior"] > costos["aprendiz"] and costos["api-senior"] > costos["api-aprendiz"], costos)
 
 # ---------------------------------------------------------------- 2) firma del webhook
 print("[firma del webhook]")
@@ -102,7 +107,27 @@ ok("gastar el ultimo", pagos.gastar("alumno2") and pagos.saldo("alumno2") == 0)
 ok("sin saldo no gasta", not pagos.gastar("alumno2"))
 ok("un alumno sin compras tiene saldo 0", pagos.saldo("nadie") == 0)
 
-# ---------------------------------------------------------------- 5) cuota real del chat
+# ---------------------------------------------------------------- 5) API por clave
+print("[api]")
+pagos.usar_secreto("secreto-de-prueba-para-la-api")
+r = pagos.acreditar("cs_api_1", "alumno3", "api-junior", 290, 25, "prueba")
+ok("la compra de API acredita peticiones", r["nuevo"] and pagos.saldo_api("alumno3") == 290, r)
+ok("la compra de API no toca el saldo del chat", pagos.saldo("alumno3") == 0)
+ventas = pagos.ventas_api()
+ok("la venta de API aparece en la lista", len(ventas) == 1 and ventas[0]["alias"] == "alumno3", ventas)
+clave = ventas[0]["clave"]
+ok("la clave tiene forma eros_...", clave.startswith("eros_") and len(clave) == 45, clave)
+ok("la clave sirve para autenticar", pagos.sesion_por_clave(clave)["sesion"] == "cs_api_1")
+ok("una clave inventada no pasa", pagos.sesion_por_clave("eros_" + "0" * 40) is None)
+ok("una clave de chat no pasa", pagos.sesion_por_clave("otra-cosa") is None)
+ok("la clave es estable entre llamadas", pagos.clave_api("alumno3", "cs_api_1") == clave)
+ok("otra sesion da otra clave", pagos.clave_api("alumno3", "cs_api_2") != clave)
+ok("el uso se cuenta", pagos.usar_api("cs_api_1") == 1 and pagos.usos_api("cs_api_1") == 1)
+ok("el saldo de peticiones baja al gastar", pagos.gastar_api("alumno3") and pagos.saldo_api("alumno3") == 289)
+pagos.devolver_api("alumno3")
+ok("si falla, la peticion vuelve", pagos.saldo_api("alumno3") == 290)
+
+# ---------------------------------------------------------------- 6) cuota real del chat
 print("[cuota del chat]")
 llave = "zzz111"
 pathlib.Path(TEMPORAL, "llaves.json").write_text(
@@ -139,13 +164,13 @@ ok("si el modelo falla, el credito vuelve", pagos.saldo("alumno1") == 3, pagos.s
 ok("el contador de la clave no pasa del tope sin saldo",
    app.leer_claves_uso()[llave]["mensajes"] <= 10, app.leer_claves_uso()[llave])
 
-# ---------------------------------------------------------------- 6) resumen del panel
+# ---------------------------------------------------------------- 7) resumen del panel
 print("[resumen]")
 r = pagos.resumen(0.006)
-ok("el resumen suma lo recaudado", r["recaudado"] == 30.0, r["recaudado"])
-ok("el resumen cuenta las ventas", r["ventas"] == 3, r["ventas"])
+ok("el resumen suma lo recaudado", r["recaudado"] == 55.0, r["recaudado"])
+ok("el resumen cuenta las ventas", r["ventas"] == 4, r["ventas"])
 ok("el resumen calcula margen", 0 < r["margen_pct"] < 100, r["margen_pct"])
-ok("el resumen lista las ultimas", len(r["ultimas"]) == 3)
+ok("el resumen lista las ultimas", len(r["ultimas"]) == 4)
 
 shutil.rmtree(TEMPORAL, ignore_errors=True)
 print()

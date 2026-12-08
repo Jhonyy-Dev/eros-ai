@@ -6,41 +6,66 @@
 <title>Confirmando el pago · Eros</title>
 <link rel="icon" href="/static/eros.jpg">
 <style>
-  :root{ --bg:#0b0b0c; --fg:#f2f2f3; --fg2:#9b9ba1; --line:#232326; --soft:#141416;
-    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  :root{ --bg:#08080a; --fg:#f4f4f5; --fg2:#9a9aa2; --line:#232328; --soft:#111114;
+    --evil:#e0433f; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; }
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
-  body{background:radial-gradient(900px 500px at 50% -10%,#16161b,#0b0b0c 60%);color:var(--fg);
-    font:15px/1.6 var(--sans);display:grid;place-items:center;padding:26px}
-  .caja{width:100%;max-width:520px;border:1px solid #33333a;border-radius:18px;
-    background:linear-gradient(180deg,#15151a,#0c0c0e);box-shadow:0 30px 80px rgba(0,0,0,.7);padding:26px 24px 22px}
-  .marca{display:flex;align-items:center;gap:11px;margin-bottom:18px}
-  .logo{width:38px;height:38px;border-radius:50%;object-fit:contain;background:#000;border:1px solid var(--line)}
-  .marca b{display:block;line-height:1.2}
+  body{background:
+      radial-gradient(760px 420px at 50% -15%,rgba(224,67,63,.10),transparent 65%),
+      radial-gradient(900px 600px at 50% 120%,rgba(255,255,255,.04),transparent 60%),
+      var(--bg);
+    color:var(--fg);font:15px/1.62 var(--sans);display:grid;place-items:center;padding:28px;
+    -webkit-font-smoothing:antialiased}
+  .caja{width:100%;max-width:540px;border:1px solid #2a2a30;border-radius:24px;
+    background:linear-gradient(180deg,#131316,#0b0b0d 70%);box-shadow:0 40px 120px rgba(0,0,0,.8);
+    padding:28px 28px 24px;animation:entra .3s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes entra{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+  .marca{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .logo{width:40px;height:40px;border-radius:50%;object-fit:contain;background:#000;border:1px solid #2a2a30}
+  .marca b{display:block;line-height:1.2;font-size:15px;letter-spacing:-.01em}
   .marca small{color:var(--fg2);font-size:11.5px}
-  h1{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
-  p{margin:0 0 12px;color:var(--fg2);font-size:14px}
-  .estado{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;
-    background:#101013;padding:13px 14px;margin:16px 0 14px}
-  .estado b{font-size:14px}
-  .estado small{display:block;color:var(--fg2);font-size:11.5px;font-family:var(--mono);margin-top:2px}
-  .aro{width:26px;height:26px;flex:0 0 26px;border-radius:50%;border:2px solid #33333a;border-top-color:var(--fg);
-    animation:gira .9s linear infinite}
+
+  .aro{width:74px;height:74px;border-radius:50%;margin:2px auto 18px;display:grid;place-items:center;position:relative}
+  .aro::before{content:"";position:absolute;inset:0;border-radius:50%;padding:2px;
+    background:conic-gradient(from 0deg,transparent 0deg,rgba(255,255,255,.85) 90deg,transparent 190deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;animation:gira 1.15s linear infinite}
+  .aro::after{content:"";width:44px;height:44px;border-radius:50%;background:#141418;border:1px solid #2c2c33}
   @keyframes gira{to{transform:rotate(360deg)}}
-  .aro.ok{animation:none;border-color:var(--fg);display:grid;place-items:center;font-size:13px;color:var(--fg)}
-  .aro.err{animation:none;border-color:#5a2a2e;color:#ff5a5a;display:grid;place-items:center;font-size:13px}
-  .datos{border-top:1px dashed #33333a;margin-top:14px;padding-top:12px;font-family:var(--mono);font-size:11.5px;color:var(--fg2);
-    display:grid;gap:5px}
-  .datos div{display:flex;justify-content:space-between;gap:10px}
+  .aro.ok::before{animation:none;background:var(--fg)}
+  .aro.ok::after{background:#0f0f12;box-shadow:0 0 24px rgba(255,255,255,.25)}
+  .aro.ok .ico{position:absolute;z-index:2;font-size:22px;color:var(--fg)}
+  .aro.err::before{animation:none;background:var(--evil)}
+  .aro.err::after{box-shadow:0 0 26px rgba(224,67,63,.35)}
+  .aro.err .ico{position:absolute;z-index:2;font-size:20px;color:var(--evil)}
+
+  h1{font-size:23px;margin:0 0 6px;text-align:center;letter-spacing:-.02em;font-weight:650}
+  p{margin:0 auto 6px;color:var(--fg2);font-size:13.5px;text-align:center;max-width:42ch}
+  .datos{border:1px solid #232329;border-radius:14px;background:#0e0e11;margin:20px 0 0;
+    padding:12px 14px;display:grid;gap:7px;font-size:12.5px;font-family:var(--mono);color:var(--fg2)}
+  .datos div{display:flex;justify-content:space-between;gap:12px}
   .datos b{color:var(--fg);font-weight:600}
-  .acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
-  a.boton,button.boton{border:1px solid var(--line);border-radius:11px;padding:10px 15px;font-size:13.5px;
-    text-decoration:none;color:var(--fg);background:none;cursor:pointer;font-family:inherit}
-  a.boton:hover,button.boton:hover{border-color:var(--fg)}
-  a.principal{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
-  .ref{font-family:var(--mono);font-size:10.5px;color:#6d6d78;word-break:break-all;margin-top:14px}
-  .nota{font-size:12px;color:var(--fg2)}
+  .clave{border:1px solid rgba(224,67,63,.35);background:rgba(224,67,63,.07);border-radius:14px;
+    padding:13px 14px;margin-top:14px;display:none}
+  .clave.show{display:block;animation:entra .25s ease-out both}
+  .clave span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#ff9d99;margin-bottom:7px}
+  .clave code{display:block;font-family:var(--mono);font-size:12.5px;color:var(--fg);word-break:break-all;line-height:1.5}
+  .clave .fila{display:flex;gap:8px;margin-top:10px}
+  .clave button{flex:1;border:1px solid #3a3a44;background:#17171c;color:var(--fg);border-radius:10px;
+    padding:9px;font:12px var(--sans);cursor:pointer;transition:.15s}
+  .clave button:hover{border-color:var(--fg)}
+  .clave small{display:block;color:var(--fg2);font-size:11px;margin-top:9px;line-height:1.5}
+
+  .acciones{display:flex;gap:9px;margin-top:22px}
+  a.boton,button.boton{flex:1;text-align:center;border:1px solid #2f2f36;border-radius:999px;padding:12px 16px;
+    font:600 13.5px var(--sans);text-decoration:none;color:var(--fg);background:none;cursor:pointer;transition:.16s}
+  a.boton:hover,button.boton:hover{border-color:var(--fg);transform:translateY(-1px)}
+  a.principal{background:var(--fg);color:#0a0a0c;border-color:var(--fg)}
+  a.principal:hover{box-shadow:0 12px 30px rgba(255,255,255,.16)}
+  .ref{font-family:var(--mono);font-size:10.5px;color:#5f5f69;word-break:break-all;margin-top:16px;text-align:center}
+  .nota{font-size:11.5px;color:var(--fg2);margin-top:12px;text-align:center}
+  @media (max-width:520px){ .caja{padding:22px 18px} h1{font-size:20px} }
 </style>
 </head>
 <body>
@@ -50,21 +75,24 @@
     <div><b>Eros</b><small>pago de mensajes</small></div>
   </div>
 
+  <div class="aro" id="aro"></div>
   <h1 id="titulo">Confirmando el pago…</h1>
   <p id="texto">Estamos esperando la confirmación de Stripe. No cierres esta pestaña: en cuanto se acredite, tus mensajes quedan disponibles.</p>
 
-  <div class="estado">
-    <div class="aro" id="aro"></div>
-    <div><b id="estado">consultando a Stripe</b><small id="detalle">esto puede tardar unos segundos</small></div>
-  </div>
-
   <div class="datos" id="datos"></div>
+  <div class="clave" id="cajaClave">
+    <span>tu clave de API · guardala ahora</span>
+    <code id="claveTexto"></code>
+    <div class="fila"><button id="copiarClave">Copiar la clave</button></div>
+    <small>Va en el header: <b>Authorization: Bearer …</b> · endpoint: <b>/v1/chat/completions</b>.
+      Esta clave no se vuelve a mostrar entera acá; queda en el panel del profe.</small>
+  </div>
 
   <div class="acciones">
-    <a class="boton principal" href="/">Volver al chat</a>
+    <a class="boton principal" href="/">Ir al chat</a>
     <button class="boton" id="reintentar">Volver a comprobar</button>
   </div>
-
+  <div class="nota" id="nota"></div>
   <div class="ref" id="ref"></div>
 </div>
 
@@ -72,28 +100,56 @@
 const $ = s => document.querySelector(s);
 const sid = new URLSearchParams(location.search).get('sesion') || '';
 const miles = n => (n || 0).toLocaleString('es');
-let intentos = 0, terminado = false, espera = 2000;
+let intentos = 0, terminado = false, espera = 1600;
 
-function pintar(d){
-  if (d.pagado){
-    terminado = true;
-    $('#aro').className = 'aro ok'; $('#aro').textContent = '✓';
-    $('#titulo').textContent = 'Pago confirmado';
-    $('#texto').textContent = 'Listo. Los mensajes ya están en tu cuenta y no vencen.';
-    $('#estado').textContent = '+' + miles(d.mensajes_agregados || d.mensajes) + ' mensajes acreditados';
-    $('#detalle').textContent = 'saldo actual: ' + miles(d.saldo) + ' mensajes comprados';
-    $('#datos').innerHTML =
-      '<div><span>plan</span><b>' + miles(d.mensajes) + ' mensajes</b></div>' +
-      '<div><span>pagado</span><b>US$ ' + (d.usd || 0).toFixed(2) + '</b></div>' +
-      '<div><span>estado</span><b>pagado</b></div>';
-    document.title = 'Pago confirmado · Eros';
-    setTimeout(() => { location.href = '/'; }, 4200);
+function datos(filas){
+  $('#datos').innerHTML = filas.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('');
+}
+
+function pagado(d){
+  terminado = true;
+  $('#aro').className = 'aro ok'; $('#aro').innerHTML = '<span class="ico">✓</span>';
+  $('#titulo').textContent = 'Pago confirmado';
+  const esApi = d.tipo === 'api';
+  const cant = d.mensajes_agregados || d.mensajes;
+  $('#texto').textContent = esApi
+    ? 'Listo. Tu clave de API ya está activa y las peticiones quedan en tu saldo.'
+    : 'Listo. Los mensajes ya están en tu cuenta y no vencen.';
+  datos([
+    ['plan', (d.plan || '') + ' · ' + miles(cant) + (esApi ? ' peticiones' : ' mensajes')],
+    ['pagado', 'US$ ' + (d.usd || 0).toFixed(2)],
+    [esApi ? 'saldo de API' : 'saldo de mensajes', miles(esApi ? d.saldo_api : d.saldo)],
+    ['estado', 'pagado']
+  ]);
+  if (esApi && d.clave_api){
+    $('#cajaClave').classList.add('show');
+    $('#claveTexto').textContent = d.clave_api;
+    window.__clave = d.clave_api;
   }
+  $('#nota').textContent = 'Podés cerrar esta pestaña cuando quieras.';
+  document.title = 'Pago confirmado · Eros';
+  $('#reintentar').style.display = 'none';
+}
+
+function rechazado(d){
+  terminado = true;
+  $('#aro').className = 'aro err'; $('#aro').innerHTML = '<span class="ico">!</span>';
+  $('#titulo').textContent = 'El pago no se completó';
+  $('#texto').textContent = 'Stripe rechazó el cobro o la sesión venció sin pagar. No se te descontó nada. ' +
+    'Probá con otra tarjeta desde la tienda.';
+  datos([
+    ['plan', (d.plan || '') + ' · ' + miles(d.mensajes || 0) + (d.tipo === 'api' ? ' peticiones' : ' mensajes')],
+    ['importe', 'US$ ' + (d.usd || 0).toFixed(2)],
+    ['estado', d.estado || 'sin pagar']
+  ]);
+  $('#nota').textContent = 'Si tu banco te mandó un aviso de rechazo, esperá unos minutos antes de reintentar.';
+  document.title = 'Pago no completado · Eros';
+  $('#reintentar').style.display = 'none';
 }
 
 async function consultar(){
   if (!sid){
-    $('#aro').className = 'aro err'; $('#aro').textContent = '!';
+    $('#aro').className = 'aro err'; $('#aro').innerHTML = '<span class="ico">!</span>';
     $('#titulo').textContent = 'Falta el código del pago';
     $('#texto').textContent = 'Volvé al chat y comprá desde el botón "Comprar tokens".';
     return;
@@ -103,39 +159,47 @@ async function consultar(){
     const r = await fetch('/api/pago/estado?sid=' + encodeURIComponent(sid));
     const d = await r.json().catch(() => ({}));
     if (r.status === 401){
-      $('#aro').className = 'aro err'; $('#aro').textContent = '!';
+      terminado = true;
+      $('#aro').className = 'aro err'; $('#aro').innerHTML = '<span class="ico">!</span>';
       $('#titulo').textContent = 'Entrá de nuevo con tu alias';
       $('#texto').textContent = 'El pago quedó registrado a tu nombre, pero la sesión de la web venció. ' +
-        'Entrá con tu alias y tu clave: los mensajes aparecen apenas vuelvas al chat.';
+        'Entrá con tu alias y tu clave: el saldo aparece apenas vuelvas al chat.';
       $('#reintentar').style.display = 'none';
       return;
     }
     if (!r.ok){
-      $('#estado').textContent = 'no pude confirmar';
-      $('#detalle').textContent = (d.detail || 'reintentando') + '';
+      $('#texto').textContent = d.detail || 'No pude confirmar el pago. Reintentando…';
     } else if (d.pagado){
-      pintar(d);
+      pagado(d);
+      return;
+    } else if (d.vivo === 'expired' || d.estado === 'expired'){
+      rechazado(d);
       return;
     } else {
-      $('#estado').textContent = 'esperando el pago';
-      $('#detalle').textContent = 'estado en Stripe: ' + (d.estado || 'pendiente') + ' · intento ' + intentos;
-      $('#datos').innerHTML = d.mensajes
-        ? '<div><span>plan</span><b>' + miles(d.mensajes) + ' mensajes</b></div>' +
-          '<div><span>importe</span><b>US$ ' + (d.usd || 0).toFixed(2) + '</b></div>'
-        : '';
+      $('#titulo').textContent = 'Confirmando el pago…';
+      $('#texto').textContent = 'Estamos esperando la confirmación de Stripe. No cierres esta pestaña.';
+      datos([
+        ['plan', (d.plan || '') + ' · ' + miles(d.mensajes || 0) + (d.tipo === 'api' ? ' peticiones' : ' mensajes')],
+        ['importe', 'US$ ' + (d.usd || 0).toFixed(2)],
+        ['estado', d.estado || 'pendiente'],
+        ['comprobación', 'intento ' + intentos]
+      ]);
     }
   } catch(e){
-    $('#estado').textContent = 'sin conexión';
-    $('#detalle').textContent = 'reintentando…';
+    $('#texto').textContent = 'Sin conexión con Eros. Reintentando…';
   }
   if (!terminado){
-    // la primera vez va rapido; si Stripe tarda, se espacia hasta 10 s para no castigar el servidor
-    espera = Math.min(10000, Math.round(espera * 1.25));
+    espera = Math.min(9000, Math.round(espera * 1.22));
     setTimeout(consultar, espera);
   }
 }
 
 $('#reintentar').addEventListener('click', () => { espera = 1200; consultar(); });
+$('#copiarClave').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(window.__clave || ''); $('#copiarClave').textContent = 'Copiada'; }
+  catch(e){ $('#copiarClave').textContent = 'Copiala a mano'; }
+  setTimeout(() => { $('#copiarClave').textContent = 'Copiar la clave'; }, 1600);
+});
 $('#ref').textContent = sid ? 'referencia del pago: ' + sid : '';
 consultar();
 </script>

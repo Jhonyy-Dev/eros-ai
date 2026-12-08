@@ -71,41 +71,68 @@
     font-size:11.5px;color:var(--fg2)}
 
   /* tienda de mensajes */
-  #tienda{position:fixed;inset:0;z-index:60;display:none;background:rgba(0,0,0,.66);padding:22px;overflow-y:auto}
+  #tienda{position:fixed;inset:0;z-index:60;display:none;background:rgba(5,5,6,.78);
+    -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);padding:26px;overflow-y:auto}
   #tienda.ver{display:flex;align-items:center;justify-content:center}
-  .tiendaCaja{width:100%;max-width:780px;border:1px solid #33333a;border-radius:18px;
-    background:linear-gradient(180deg,#15151a,#0b0b0d);box-shadow:0 30px 90px rgba(0,0,0,.75);animation:sube .18s ease-out both}
-  .tiendaCab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
-    padding:18px 20px 14px;border-bottom:1px solid var(--line)}
-  .tiendaCab b{display:block;font-size:17px;letter-spacing:-.01em}
-  .tiendaCab small{color:var(--fg2);font-size:12.5px}
-  #cerrarTienda{width:30px;height:30px;flex:0 0 30px;border-radius:9px;border:1px solid var(--line);color:var(--fg2);
-    display:grid;place-items:center;font-size:13px}
-  #cerrarTienda:hover{color:var(--fg);border-color:var(--fg)}
-  .planes{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 20px}
-  .plan{position:relative;text-align:left;border:1px solid #2c2c33;border-radius:14px;background:#101013;
-    padding:14px;cursor:pointer;transition:.15s;color:var(--fg)}
-  .plan:hover{border-color:#4a4a55;transform:translateY(-1px)}
-  .plan.sel{border-color:var(--fg);background:#17171c;box-shadow:0 10px 26px rgba(0,0,0,.55)}
-  .plan .pNom{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--fg2)}
-  .plan .pPrecio{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:7px 0 3px;line-height:1}
-  .plan .pPrecio small{font-size:11.5px;font-weight:400;color:var(--fg2);margin-left:4px}
-  .plan .pMsg{font-size:14.5px;font-weight:600}
-  .plan .pMsg i{display:block;font-style:normal;font-size:11.5px;color:var(--fg2);font-weight:400;margin-top:3px}
-  .plan .pNota{font-size:11.5px;color:var(--fg2);margin-top:9px;border-top:1px dashed #2c2c33;padding-top:8px;min-height:28px}
-  .plan .pSello{position:absolute;top:11px;right:11px;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;
-    text-transform:uppercase;border:1px solid #4a4a55;border-radius:6px;padding:2px 6px;color:var(--fg)}
-  .tiendaPie{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    padding:14px 20px 10px;border-top:1px solid var(--line)}
-  .tiendaPie .nota{font-size:11.5px;color:var(--fg2);max-width:40ch}
-  #pagar{background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px}
-  #pagar:hover{opacity:.9}
-  #pagar:disabled{opacity:.45}
-  .tiendaSaldo{font-family:var(--mono);font-size:11.5px;color:var(--fg2);padding:0 20px 16px}
-  @media (max-width:720px){
-    .planes{grid-template-columns:1fr;padding:14px}
-    .tiendaCab,.tiendaPie,.tiendaSaldo{padding-left:14px;padding-right:14px}
+  .tiendaCaja{width:100%;max-width:880px;border:1px solid #2b2b31;border-radius:22px;
+    background:linear-gradient(180deg,#131316 0%,#0c0c0e 55%,#0a0a0c 100%);
+    box-shadow:0 40px 120px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.03) inset;
+    animation:pop .22s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.975)}to{opacity:1;transform:none}}
+  .tiendaCab{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+    padding:24px 26px 18px}
+  .tiendaCab b{display:block;font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.2}
+  .tiendaCab small{display:block;color:var(--fg2);font-size:13px;margin-top:5px;max-width:46ch}
+  #cerrarTienda{width:34px;height:34px;flex:0 0 34px;border-radius:11px;border:1px solid transparent;
+    color:var(--fg2);display:grid;place-items:center;font-size:14px;transition:.15s}
+  #cerrarTienda:hover{color:var(--fg);background:#1b1b20;border-color:#33333a}
+  .pestanas{display:flex;gap:4px;background:#17171b;border:1px solid #26262b;border-radius:999px;
+    padding:4px;margin:0 26px;width:max-content}
+  .pestana{border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:600;color:var(--fg2);
+    letter-spacing:.02em;transition:.16s}
+  .pestana:hover{color:var(--fg)}
+  .pestana.act{background:var(--fg);color:var(--bg)}
+  .planes{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px 26px 22px}
+  .plan{position:relative;text-align:left;border:1px solid #2a2a30;border-radius:18px;
+    background:linear-gradient(180deg,#141418,#0e0e11);padding:18px 18px 16px;cursor:pointer;
+    color:var(--fg);transition:border-color .18s,transform .18s,box-shadow .18s;
+    animation:sube .26s ease-out both}
+  .plan:nth-child(1){animation-delay:.02s}.plan:nth-child(2){animation-delay:.06s}
+  .plan:nth-child(3){animation-delay:.10s}.plan:nth-child(4){animation-delay:.14s}
+  .plan:hover{border-color:#47474f;transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+  .plan.sel{border-color:#e7e7ea;box-shadow:0 0 0 1px #e7e7ea inset,0 18px 44px rgba(0,0,0,.6)}
+  .plan .pNom{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--fg2)}
+  .plan .pPrecio{font-size:31px;font-weight:700;letter-spacing:-.03em;margin:9px 0 2px;line-height:1}
+  .plan .pPrecio small{font-size:12px;font-weight:400;color:var(--fg2);letter-spacing:0;margin-left:4px}
+  .plan .pCant{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .plan .pCant i{font-style:normal;font-weight:400;color:var(--fg2);font-size:11.5px;margin-left:5px}
+  .plan .pExtra{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-size:11.5px;
+    color:#ff9d99;background:rgba(224,67,63,.12);border:1px solid rgba(224,67,63,.32);
+    border-radius:999px;padding:3px 9px}
+  .plan .pUnit{font-size:11px;color:var(--fg2);margin-top:7px;font-family:var(--mono)}
+  .plan .pNota{font-size:11.5px;color:var(--fg2);margin-top:12px;border-top:1px dashed #2a2a30;padding-top:9px}
+  .plan .pSello{position:absolute;top:14px;right:14px;font-family:var(--mono);font-size:9px;
+    letter-spacing:.1em;text-transform:uppercase;border:1px solid #3d3d46;border-radius:7px;
+    padding:3px 7px;color:#cfcfd6;background:#191920}
+  .plan .pPunto{position:absolute;top:15px;left:15px;width:8px;height:8px;border-radius:50%;
+    border:1px solid #3d3d46;opacity:0;transition:.16s}
+  .plan.sel .pPunto{opacity:1;background:#fff;border-color:#fff;box-shadow:0 0 10px rgba(255,255,255,.6)}
+  .tiendaPie{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    padding:18px 26px 22px;border-top:1px solid #212126}
+  .tiendaPie .nota{font-size:11.5px;color:var(--fg2);max-width:42ch;line-height:1.5}
+  #pagar{background:var(--fg);color:#0a0a0c;border-radius:999px;padding:0 28px;height:48px;
+    font-weight:700;font-size:15px;letter-spacing:-.01em;transition:transform .16s,box-shadow .16s,opacity .16s}
+  #pagar:hover:not(:disabled){transform:translateY(-1px) scale(1.015);box-shadow:0 14px 34px rgba(255,255,255,.16)}
+  #pagar:active:not(:disabled){transform:scale(.99)}
+  #pagar:disabled{opacity:.4}
+  .tiendaSaldo{font-family:var(--mono);font-size:11.5px;color:var(--fg2);padding:0 26px 20px}
+  .tiendaSaldo b{color:var(--fg);font-weight:600}
+  @media (max-width:760px){
     #tienda{padding:10px;align-items:flex-start}
+    .planes{grid-template-columns:1fr;padding:14px;gap:10px}
+    .tiendaCab,.tiendaPie,.tiendaSaldo{padding-left:16px;padding-right:16px}
+    .pestanas{margin:0 16px}
+    #pagar{width:100%}
   }
   .mini:hover{border-color:var(--fg);color:var(--fg)}
   .quien{color:var(--fg);font-weight:600}
@@ -230,9 +257,13 @@
       <div class="tiendaCab">
         <div>
           <b id="tiendaTit">Comprar mensajes</b>
-          <small>Un mensaje es una respuesta completa de Eros. Se pagan una vez y no vencen.</small>
+          <small id="tiendaSub">Un mensaje es una respuesta completa de Eros. Se pagan una vez y no vencen.</small>
         </div>
         <button id="cerrarTienda" title="cerrar" aria-label="cerrar">✕</button>
+      </div>
+      <div class="pestanas" role="tablist" aria-label="tipo de compra">
+        <button class="pestana act" id="tabChat" data-tipo="chat" role="tab" aria-selected="true">Chat</button>
+        <button class="pestana" id="tabApi" data-tipo="api" role="tab" aria-selected="false">API</button>
       </div>
       <div class="planes" id="planes"></div>
       <div class="tiendaPie">
@@ -616,52 +647,91 @@ async function pedirServicio(tipo, etiqueta){
 }
 
 /* ---------------------------------------------------------------- tienda de mensajes */
-let planesTienda = [], planElegido = null, tiendaAbierta = false;
+let catalogo = { chat: [], api: [] }, tipoTienda = 'chat', planElegido = null, tiendaAbierta = false;
+let saldosTienda = { chat: 0, api: 0 }, tiendaApagada = false;
 function miles(n){ return (n || 0).toLocaleString('es'); }
+function planesDe(){ return catalogo[tipoTienda] || []; }
+function unidadPlanes(){ return tipoTienda === 'api' ? 'peticiones' : 'mensajes'; }
 
-function pintarPlanes(saldo){
-  $('#planes').innerHTML = planesTienda.map(p =>
+function avisoTienda(texto){
+  $('#planes').innerHTML = '<div class="nota" style="grid-column:1/-1;padding:10px 4px;line-height:1.65">' +
+    texto + '</div>';
+}
+
+function pintarTienda(){
+  const lista = planesDe();
+  if (!lista.length){ avisoTienda('La tienda no está disponible ahora.'); return; }
+  $('#planes').innerHTML = lista.map(p =>
     '<button class="plan" data-plan="' + esc(p.id) + '" type="button">' +
+      '<span class="pPunto"></span>' +
       (p.destacado ? '<span class="pSello">más elegido</span>' : '') +
       '<div class="pNom">' + esc(p.nombre) + '</div>' +
       '<div class="pPrecio">US$ ' + p.usd + '<small>pago único</small></div>' +
-      '<div class="pMsg">' + miles(p.mensajes) + ' mensajes<i>' + p.por_dolar + ' mensajes por dólar</i></div>' +
+      '<div class="pCant">' + miles(p.mensajes) + ' ' + unidadPlanes() +
+        '<i>US$ ' + String(p.por_mensaje).replace('.', ',') + ' c/u</i></div>' +
+      '<span class="pExtra">+' + miles(p.regalo) + ' de regalo</span>' +
       '<div class="pNota">' + esc(p.nota) + '</div>' +
     '</button>').join('');
-  const def = planesTienda.find(p => p.destacado) || planesTienda[0];
+  const def = lista.find(p => p.destacado) || lista[0];
   elegirPlan(def ? def.id : null);
-  $('#tiendaSaldo').textContent = saldo > 0
-    ? 'saldo actual: ' + miles(saldo) + ' mensajes comprados sin usar'
-    : 'todavía no compraste mensajes';
+  const saldo = tipoTienda === 'api' ? saldosTienda.api : saldosTienda.chat;
+  $('#tiendaSaldo').innerHTML = saldo > 0
+    ? 'saldo actual: <b>' + miles(saldo) + '</b> ' +
+      (tipoTienda === 'api' ? 'peticiones de API' : 'mensajes comprados') + ' sin usar'
+    : (tipoTienda === 'api' ? 'todavía no tenés una clave de API comprada'
+                            : 'todavía no compraste mensajes');
 }
 
 function elegirPlan(id){
   planElegido = id || null;
   document.querySelectorAll('.plan').forEach(b => b.classList.toggle('sel', b.dataset.plan === planElegido));
-  const p = planesTienda.find(x => x.id === planElegido);
+  const p = planesDe().find(x => x.id === planElegido);
   const b = $('#pagar');
   if (!p){ b.disabled = true; b.textContent = 'Pagar'; return; }
   b.disabled = false;
-  b.textContent = 'Pagar US$ ' + p.usd + ' con Stripe';
+  b.textContent = 'Pagar US$ ' + p.usd + (tipoTienda === 'api' ? ' y recibir la clave' : ' con Stripe');
 }
 
-async function abrirTienda(){
+function elegirTipo(tipo){
+  tipoTienda = tipo === 'api' ? 'api' : 'chat';
+  $('#tabChat').classList.toggle('act', tipoTienda === 'chat');
+  $('#tabApi').classList.toggle('act', tipoTienda === 'api');
+  $('#tabChat').setAttribute('aria-selected', String(tipoTienda === 'chat'));
+  $('#tabApi').setAttribute('aria-selected', String(tipoTienda === 'api'));
+  if (tiendaApagada){
+    $('#tiendaTit').textContent = 'Comprar mensajes';
+    $('#tiendaSub').textContent = 'Los pagos todavía no están habilitados.';
+    return;
+  }
+  $('#tiendaTit').textContent = tipoTienda === 'api' ? 'Comprar acceso a la API' : 'Comprar mensajes';
+  $('#tiendaSub').textContent = tipoTienda === 'api'
+    ? 'Conectá Eros a VS Code, Hermes o cualquier IDE. Tu clave aparece al confirmar el pago.'
+    : 'Un mensaje es una respuesta completa de Eros. Se pagan una vez y no vencen.';
+  pintarTienda();
+}
+
+async function abrirTienda(tipo){
   $('#tienda').classList.add('ver');
   tiendaAbierta = true;
-  $('#planes').innerHTML = '<div class="nota" style="padding:6px">cargando planes…</div>';
+  tipoTienda = tipo === 'api' ? 'api' : 'chat';
+  tiendaApagada = false;
+  avisoTienda('cargando planes…');
+  $('#tiendaSaldo').textContent = '';
   $('#pagar').disabled = true; $('#pagar').textContent = 'Pagar';
   try {
     const d = await (await fetch('/api/precios')).json();
-    planesTienda = d.planes || [];
-    if (!planesTienda.length){ $('#planes').innerHTML = '<div class="nota">La tienda no está disponible ahora.</div>'; return; }
+    catalogo = { chat: d.chat || [], api: d.api || [] };
+    saldosTienda = { chat: d.saldo || 0, api: d.saldo_api || 0 };
     if (d.activo === false){
-      $('#planes').innerHTML = '<div class="nota" style="padding:6px">Los pagos todavía no están habilitados. ' +
-        'Pedile los mensajes al profe por ahora.</div>';
+      tiendaApagada = true;
+      $('#tiendaTit').textContent = 'Comprar mensajes';
+      $('#tiendaSub').textContent = '';
+      avisoTienda('Los pagos todavía no están habilitados.<br>Pedile los mensajes al profe por ahora.');
       return;
     }
-    pintarPlanes(d.saldo || 0);
+    elegirTipo(tipoTienda);
   } catch(e){
-    $('#planes').innerHTML = '<div class="nota" style="padding:6px">No se pudo cargar la tienda. Intenta otra vez.</div>';
+    avisoTienda('No se pudo cargar la tienda. Intenta otra vez.');
   }
 }
 
@@ -671,7 +741,7 @@ function cerrarTienda(){
 }
 
 async function pagar(){
-  const p = planesTienda.find(x => x.id === planElegido);
+  const p = planesDe().find(x => x.id === planElegido);
   if (!p) return;
   const b = $('#pagar');
   b.disabled = true;
@@ -683,14 +753,14 @@ async function pagar(){
     if (!r.ok || !d.url){
       aviso(d.detail || 'No se pudo abrir el pago. Intenta otra vez.', 9000);
       b.disabled = false;
-      b.textContent = 'Pagar US$ ' + p.usd + ' con Stripe';
+      b.textContent = 'Pagar US$ ' + p.usd;
       return;
     }
     location.href = d.url;                 // la pasarela la sirve Stripe, no Eros
   } catch(e){
     aviso('No se pudo abrir el pago. Intenta otra vez.', 9000);
     b.disabled = false;
-    b.textContent = 'Pagar US$ ' + p.usd + ' con Stripe';
+    b.textContent = 'Pagar US$ ' + p.usd;
   }
 }
 
@@ -700,6 +770,8 @@ $('#planes').addEventListener('click', e => {
   const b = e.target.closest('.plan');
   if (b) elegirPlan(b.dataset.plan);
 });
+$('#tabChat').addEventListener('click', () => elegirTipo('chat'));
+$('#tabApi').addEventListener('click', () => elegirTipo('api'));
 $('#pagar').addEventListener('click', pagar);
 
 
@@ -708,12 +780,16 @@ function cerrarLado(){ $('#lado').classList.remove('abierto'); $('#cortina').cla
 
 $('#enviar').onclick = () => enviando ? ctrl.abort() : enviar();
 
-$('#pedirApi').addEventListener('click', () => pedirServicio('api', 'la API'));
+$('#pedirApi').addEventListener('click', () => {
+  fetch('/api/solicitud', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ tipo: 'api' }) }).catch(() => {});
+  abrirTienda('api');
+});
 $('#pedirTokens').addEventListener('click', () => {
   // queda anotado en el panel que este alumno quiso comprar (aunque no llegue a pagar)
   fetch('/api/solicitud', { method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ tipo: 'tokens' }) }).catch(() => {});
-  abrirTienda();
+  abrirTienda('chat');
 });
 
 $('#entrada').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); enviar(); } });

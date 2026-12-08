@@ -56,26 +56,37 @@ VERSION_API = "2024-06-20"
 MONEDA = "usd"
 
 # ------------------------------------------------------------------ planes
-# Se vende MENSAJES, no tokens crudos: un mensaje es una respuesta completa y el tope lo pone
-# MAX_TOKENS del servidor. Vendiendo tokens, una sola respuesta larga (hasta 20k tokens) se
-# comeria el saldo de golpe y el alumno no podria calcular cuanto le queda. El mensaje es
-# predecible para el y para el costo: ~US$ 0,006 cada uno, incluyendo reintentos.
-# Escalera: 10 mensajes por dolar en todos los planes.
-# Matematica (costo estimado US$ 0,006 por mensaje, comision Stripe 2,9% + US$ 0,30):
-#   Aprendiz          10 -> 100  msg | modelo 0,60 | Stripe 0,59 | neto  8,81 (88%)
-#   Junior            25 -> 250  msg | modelo 1,50 | Stripe 1,03 | neto 22,47 (90%)
-#   Developer         50 -> 500  msg | modelo 3,00 | Stripe 1,75 | neto 45,25 (91%)
-#   Senior Developer 100 -> 1000 msg | modelo 6,00 | Stripe 3,20 | neto 90,80 (91%)
-PRECIOS = [
-    {"id": "aprendiz", "nombre": "Aprendiz", "usd": 10, "mensajes": 100,
-     "nota": "para arrancar sin compromiso", "destacado": False},
-    {"id": "junior", "nombre": "Junior", "usd": 25, "mensajes": 250,
-     "nota": "el más elegido por los alumnos", "destacado": True},
-    {"id": "developer", "nombre": "Developer", "usd": 50, "mensajes": 500,
-     "nota": "para todo el semestre", "destacado": False},
-    {"id": "senior", "nombre": "Senior Developer", "usd": 100, "mensajes": 1000,
-     "nota": "el que menos trabas tiene", "destacado": False},
+# Se vende MENSAJES (chat) y PETICIONES (API), no tokens crudos: el tope por respuesta lo pone
+# MAX_TOKENS del servidor, asi el costo de cada pedido esta acotado y el alumno sabe que gasta.
+# Cada plan trae una base y un regalo que crece con el plan: engancha a subir de paquete.
+# Matematica con costo estimado US$ 0,006 por mensaje de chat y US$ 0,02 por peticion de API,
+# comision Stripe 2,9% + US$ 0,30:
+#   Aprendiz   10 USD | 100 +10  = 110  | modelo 0,66 | Stripe 0,59 | neto  8,75 (88%)
+#   Junior     25 USD | 250 +40  = 290  | modelo 1,74 | Stripe 1,03 | neto 22,23 (89%)
+#   Developer  50 USD | 500 +100 = 600  | modelo 3,60 | Stripe 1,75 | neto 44,65 (89%)
+#   Senior    100 USD | 1000 +250= 1250 | modelo 7,50 | Stripe 3,20 | neto 89,30 (89%)
+# API (mismo precio, costo por peticion mas alto): 72% de margen en el peor caso.
+CHAT = [
+    {"id": "aprendiz", "nombre": "Aprendiz", "usd": 10, "mensajes": 110, "base": 100, "regalo": 10,
+     "nota": "para arrancar sin compromiso", "destacado": False, "tipo": "chat"},
+    {"id": "junior", "nombre": "Junior", "usd": 25, "mensajes": 290, "base": 250, "regalo": 40,
+     "nota": "el más elegido por los alumnos", "destacado": True, "tipo": "chat"},
+    {"id": "developer", "nombre": "Developer", "usd": 50, "mensajes": 600, "base": 500, "regalo": 100,
+     "nota": "para todo el semestre", "destacado": False, "tipo": "chat"},
+    {"id": "senior", "nombre": "Senior Developer", "usd": 100, "mensajes": 1250, "base": 1000, "regalo": 250,
+     "nota": "el que menos trabas tiene", "destacado": False, "tipo": "chat"},
 ]
+API_PLANES = [
+    {"id": "api-aprendiz", "nombre": "Aprendiz", "usd": 10, "mensajes": 110, "base": 100, "regalo": 10,
+     "nota": "para probar tu IDE", "destacado": False, "tipo": "api"},
+    {"id": "api-junior", "nombre": "Junior", "usd": 25, "mensajes": 290, "base": 250, "regalo": 40,
+     "nota": "para un proyecto real", "destacado": True, "tipo": "api"},
+    {"id": "api-developer", "nombre": "Developer", "usd": 50, "mensajes": 600, "base": 500, "regalo": 100,
+     "nota": "todo el semestre conectado al IDE", "destacado": False, "tipo": "api"},
+    {"id": "api-senior", "nombre": "Senior Developer", "usd": 100, "mensajes": 1250, "base": 1000, "regalo": 250,
+     "nota": "para varios proyectos", "destacado": False, "tipo": "api"},
+]
+PRECIOS = CHAT + API_PLANES
 
 CANDADO = threading.RLock()
 _RECONCILIACION = {"hilo": None, "ultima": 0.0}
@@ -122,11 +133,21 @@ def plan_por_id(plan_id: str):
     return None
 
 
+def _publico(p: dict) -> dict:
+    return {"id": p["id"], "nombre": p["nombre"], "usd": p["usd"], "mensajes": p["mensajes"],
+            "base": p["base"], "regalo": p["regalo"], "nota": p["nota"],
+            "destacado": p["destacado"], "tipo": p.get("tipo", "chat"),
+            "por_mensaje": round(p["usd"] / p["mensajes"], 3)}
+
+
 def publicos() -> list:
-    """Lo que ve el navegador: precios y mensajes. Nada de ids internos de Stripe."""
-    return [{"id": p["id"], "nombre": p["nombre"], "usd": p["usd"], "mensajes": p["mensajes"],
-             "nota": p["nota"], "destacado": p["destacado"],
-             "por_dolar": round(p["mensajes"] / p["usd"])} for p in PRECIOS]
+    """Todos los planes, sin ids internos de Stripe."""
+    return [_publico(p) for p in PRECIOS]
+
+
+def catalogo() -> dict:
+    """Lo que ve el navegador: dos pestañas, chat y API."""
+    return {"chat": [_publico(p) for p in CHAT], "api": [_publico(p) for p in API_PLANES]}
 
 
 # ------------------------------------------------------------------ archivos
@@ -202,6 +223,97 @@ def devolver(alias: str) -> None:
         reg["extra"] = int(reg.get("extra") or 0) + 1
         reg["gastado"] = max(0, int(reg.get("gastado") or 0) - 1)
         _guardar(ARCHIVO_SALDOS, d)
+
+
+# ------------------------------------------------------------------ API por clave
+ARCHIVO_API_USO = DATOS / "api-uso.json"
+_SECRETO = {"v": b""}
+
+
+def usar_secreto(txt: str) -> None:
+    """El SESSION_SECRET del servidor: con el se derivan las claves de API, sin guardarlas."""
+    _SECRETO["v"] = (txt or "").encode()
+
+
+def saldo_api(alias: str) -> int:
+    if not alias:
+        return 0
+    return max(0, int((saldos().get(alias) or {}).get("api") or 0))
+
+
+def gastar_api(alias: str) -> bool:
+    if not alias:
+        return False
+    with CANDADO:
+        d = saldos()
+        reg = d.get(alias)
+        if not reg or int(reg.get("api") or 0) <= 0:
+            return False
+        reg["api"] = int(reg["api"]) - 1
+        _guardar(ARCHIVO_SALDOS, d)
+        return True
+
+
+def devolver_api(alias: str) -> None:
+    if not alias:
+        return
+    with CANDADO:
+        d = saldos()
+        reg = d.get(alias)
+        if reg:
+            reg["api"] = int(reg.get("api") or 0) + 1
+            _guardar(ARCHIVO_SALDOS, d)
+
+
+def clave_api(alias: str, sesion_id: str) -> str:
+    """Clave del alumno derivada del SESSION_SECRET: no se guarda en ningun archivo legible."""
+    if not _SECRETO["v"] or not alias or not sesion_id:
+        return ""
+    crudo = hmac.new(_SECRETO["v"], ("api|" + alias + "|" + sesion_id).encode(), hashlib.sha256).hexdigest()
+    return "eros_" + crudo[:40]
+
+
+def usos_api(sesion_id: str) -> int:
+    d = _leer(ARCHIVO_API_USO, dict)
+    return int((d.get(sesion_id) or {}).get("usos") or 0)
+
+
+def usar_api(sesion_id: str) -> int:
+    with CANDADO:
+        d = _leer(ARCHIVO_API_USO, dict)
+        reg = d.setdefault(sesion_id, {"usos": 0})
+        reg["usos"] = int(reg.get("usos") or 0) + 1
+        reg["ultima"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        _guardar(ARCHIVO_API_USO, d)
+        return reg["usos"]
+
+
+def ventas_api() -> list:
+    """Todas las compras de API pagadas, con su clave y su consumo."""
+    salida = []
+    for sid, s in compras()["sesiones"].items():
+        if not s.get("acreditado"):
+            continue
+        plan = plan_por_id(s.get("plan") or "")
+        if not plan or plan.get("tipo") != "api":
+            continue
+        alias = s.get("alias") or ""
+        salida.append({"sesion": sid, "alias": alias, "plan": plan["id"], "nombre": plan["nombre"],
+                       "peticiones": int(s.get("mensajes") or 0), "usd": float(s.get("usd") or 0),
+                       "usados": usos_api(sid), "clave": clave_api(alias, sid),
+                       "creada": time.strftime("%Y-%m-%d %H:%M", time.localtime(s.get("creada") or 0))})
+    return salida
+
+
+def sesion_por_clave(token: str):
+    """Devuelve la compra de API a la que pertenece esa clave, o None."""
+    token = (token or "").strip()
+    if not token.startswith("eros_") or len(token) < 30:
+        return None
+    for v in ventas_api():
+        if hmac.compare_digest(v["clave"], token):
+            return v
+    return None
 
 
 # ------------------------------------------------------------------ Stripe
@@ -305,6 +417,7 @@ def estado_sesion(sesion_id: str) -> dict:
     j = _pedir("GET", "/checkout/sessions/" + sid)
     meta = j.get("metadata") or {}
     return {"id": j.get("id"), "estado": j.get("payment_status") or j.get("status") or "?",
+            "vivo": j.get("status") or "",
             "pagado": (j.get("payment_status") == "paid"),
             "alias": meta.get("alias") or j.get("client_reference_id") or "",
             "plan": meta.get("plan") or "",
@@ -314,8 +427,9 @@ def estado_sesion(sesion_id: str) -> dict:
 
 # ------------------------------------------------------------------ acreditar
 def acreditar(sesion_id: str, alias: str, plan: str, mensajes: int, monto: float, origen: str = "") -> dict:
-    """Suma los mensajes al alumno. Idempotente: una sesion paga se acredita una vez."""
+    """Suma los mensajes o las peticiones al alumno. Idempotente: una sesion paga se acredita una vez."""
     plan_real = plan_por_id(plan)
+    tipo = (plan_real or {}).get("tipo", "chat")
     if not mensajes:
         mensajes = int(plan_real["mensajes"]) if plan_real else 0
     if not alias or not mensajes or not sesion_id:
@@ -324,23 +438,24 @@ def acreditar(sesion_id: str, alias: str, plan: str, mensajes: int, monto: float
         d = compras()
         previo = d["sesiones"].get(sesion_id) or {}
         if previo.get("acreditado"):
-            return {"nuevo": False, "mensajes": 0, "alias": alias,
-                    "saldo": int((saldos().get(alias) or {}).get("extra") or 0)}
-        d["sesiones"][sesion_id] = {**previo, "alias": alias, "plan": plan,
+            return {"nuevo": False, "mensajes": 0, "alias": alias, "tipo": tipo,
+                    "saldo": int((saldos().get(alias) or {}).get("extra" if tipo == "chat" else "api") or 0)}
+        d["sesiones"][sesion_id] = {**previo, "alias": alias, "plan": plan, "tipo": tipo,
                                     "mensajes": int(mensajes), "usd": float(monto),
                                     "estado": "pagada", "acreditado": True,
                                     "acreditada": time.time(), "origen": origen[:40]}
         _guardar(ARCHIVO_COMPRAS, d)
         s = saldos()
-        reg = s.setdefault(alias, {"extra": 0, "comprado": 0, "gastado": 0, "usd": 0.0, "compras": 0})
-        reg["extra"] = int(reg.get("extra") or 0) + int(mensajes)
+        reg = s.setdefault(alias, {"extra": 0, "api": 0, "comprado": 0, "gastado": 0, "usd": 0.0, "compras": 0})
+        cuenta = "extra" if tipo == "chat" else "api"
+        reg[cuenta] = int(reg.get(cuenta) or 0) + int(mensajes)
         reg["comprado"] = int(reg.get("comprado") or 0) + int(mensajes)
         reg["usd"] = round(float(reg.get("usd") or 0) + float(monto), 2)
         reg["compras"] = int(reg.get("compras") or 0) + 1
         reg["ultima"] = time.strftime("%Y-%m-%d %H:%M:%S")
         _guardar(ARCHIVO_SALDOS, s)
-        return {"nuevo": True, "mensajes": int(mensajes), "alias": alias,
-                "saldo": int(reg["extra"])}
+        return {"nuevo": True, "mensajes": int(mensajes), "alias": alias, "tipo": tipo,
+                "saldo": int(reg[cuenta])}
 
 
 def firma_ok(cuerpo: bytes, cabecera: str, tolerancia: int = 300) -> bool:

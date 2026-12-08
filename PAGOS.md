@@ -1,94 +1,107 @@
-# Pagos con Stripe (venta de mensajes)
+# Pagos con Stripe (venta de mensajes y de API)
 
-La tienda vive dentro del chat: el botón **Comprar tokens** abre 4 planes, el alumno elige,
-paga en la página de Stripe y vuelve a Eros, que confirma el pago y le suma los mensajes.
+La tienda vive dentro del chat. El botón **Comprar tokens** abre la pestaña **Chat** y el botón
+**Quiero la API** abre la pestaña **API**. El alumno elige un plan, paga en la página de Stripe,
+vuelve a `/pago` y Eros confirma el pago y acredita el saldo (o muestra el rechazo).
 
-## Precios y números
+## Precios
 
-Se vende **mensajes**, no tokens crudos. Un mensaje es una respuesta completa y su costo máximo ya
-está acotado por `MAX_TOKENS`; si se vendieran tokens, una sola respuesta larga (hasta 20.000) se
-comería el saldo de golpe y el alumno no podría calcular cuánto le queda.
+Cada plan trae una base y un **regalo** que crece con el plan. El precio por unidad baja al subir
+de paquete y el margen se mantiene arriba del 85% en chat y del 70% en API.
 
-| Plan | Precio | Mensajes | Mensajes por dólar | Costo modelo* | Comisión Stripe** | Neto | Margen |
-|---|---|---|---|---|---|---|---|
-| Aprendiz | US$ 10 | 100 | 10 | 0,60 | 0,59 | 8,81 | 88,1% |
-| Junior | US$ 25 | 250 | 10 | 1,50 | 1,03 | 22,47 | 89,9% |
-| Developer | US$ 50 | 500 | 10 | 3,00 | 1,75 | 45,25 | 90,5% |
-| Senior Developer | US$ 100 | 1.000 | 10 | 6,00 | 3,20 | 90,80 | 90,8% |
+### Chat (mensajes)
 
-\* Costo del modelo estimado en **US$ 0,006 por mensaje** (`COSTO_MENSAJE_USD`): incluye la persona
-(~4.000 tokens de entrada), la respuesta, los reintentos y las continuaciones. El costo real medido
-del modelo DeepSeek V4.1 Flash ronda la mitad; el panel del profe muestra el costo medido y
-recalcula el neto con ese número cuando ya hay datos (con US$ 0,003 el margen sube ~10 puntos).
+| Plan | Precio | Base | Regalo | Total | US$ por mensaje | Costo modelo* | Stripe** | Neto | Margen |
+|---|---|---|---|---|---|---|---|---|---|
+| Aprendiz | US$ 10 | 100 | +10 | 110 | 0,091 | 0,66 | 0,59 | 8,75 | 88% |
+| Junior | US$ 25 | 250 | +40 | 290 | 0,086 | 1,74 | 1,03 | 22,23 | 89% |
+| Developer | US$ 50 | 500 | +100 | 600 | 0,083 | 3,60 | 1,75 | 44,65 | 89% |
+| Senior Developer | US$ 100 | 1.000 | +250 | 1.250 | 0,080 | 7,50 | 3,20 | 89,30 | 89% |
 
-\*\* Comisión de Stripe: 2,9% + US$ 0,30 por cobro (tarjeta, Estados Unidos). Si cobrás en otro país
-o con otra tarifa, cambiá el cálculo en `server/pagos.py` (`resumen()`).
+### API (peticiones)
 
-El precio por mensaje **baja** al subir de plan, así el paquete grande es el que conviene.
+Mismo precio y mismas cantidades, pero cada petición cuesta más al modelo (contexto de IDE, más
+entrada y más salida): se calcula con US$ 0,02 por petición.
 
-Para cambiar precios o cantidades: `PRECIOS` al principio de `server/pagos.py`. Es la única fuente:
-el navegador pide los planes a `/api/precios`, no los tiene escritos.
+| Plan | Precio | Base | Regalo | Total | Costo modelo* | Stripe** | Neto | Margen |
+|---|---|---|---|---|---|---|---|---|
+| Aprendiz | US$ 10 | 100 | +10 | 110 | 2,20 | 0,59 | 7,21 | 72% |
+| Junior | US$ 25 | 250 | +40 | 290 | 5,80 | 1,03 | 18,17 | 73% |
+| Developer | US$ 50 | 500 | +100 | 600 | 12,00 | 1,75 | 36,25 | 73% |
+| Senior Developer | US$ 100 | 1.000 | +250 | 1.250 | 25,00 | 3,20 | 71,80 | 72% |
+
+\* Costo del modelo estimado (`COSTO_MENSAJE_USD`, por defecto US$ 0,006). El panel del profe muestra
+el costo **medido real** y recalcula el neto con ese número cuando ya hay datos.
+
+\*\* Comisión de Stripe: 2,9% + US$ 0,30 por cobro.
+
+Para cambiar precios, cantidades o regalos: `CHAT` y `API_PLANES` al principio de `server/pagos.py`.
+Es la única fuente; el navegador pide el catálogo a `/api/precios`.
 
 ## Cómo se instala en Render (una sola vez)
 
-1. Entrar al panel de Render → servicio `eros-ai` → **Environment**.
-2. Agregar la variable **`STRIPE_SECRET_KEY`** con la clave secreta (`sk_live_...`).
-   Marcarla como secreta. Sin esta variable la tienda muestra "los pagos no están habilitados".
-3. (Opcional, recomendado) Agregar **`STRIPE_WEBHOOK_SECRET`**:
-   - Stripe → Developers → Webhooks → Add endpoint.
-   - URL: `https://eros-ai.onrender.com/api/stripe/webhook`
-   - Eventos: `checkout.session.completed` y `checkout.session.async_payment_succeeded`.
-   - Copiar el `whsec_...` que muestra y pegarlo en Render.
-   Sin webhook funciona igual: la página de confirmación le pregunta a Stripe cada pocos segundos.
-   El webhook sirve para acreditar aunque el alumno cierre el navegador antes de volver.
-4. Guardar. Render reinicia solo (1-2 min).
+1. Panel de Render → servicio `eros-ai` → **Environment**.
+2. **Edit** → agregar `STRIPE_SECRET_KEY` con la clave secreta (`sk_live_...`) → **Save Changes**.
+   Sin esa variable la tienda muestra "los pagos todavía no están habilitados".
+3. (Opcional) `STRIPE_WEBHOOK_SECRET` para acreditar aunque el alumno cierre el navegador:
+   Stripe → Developers → Webhooks → Add endpoint → `https://eros-ai.onrender.com/api/stripe/webhook`,
+   eventos `checkout.session.completed` y `checkout.session.async_payment_succeeded`.
+4. Verificación: `/panel` muestra si la clave llegó (`sk_live… · 107 caracteres · pagos HABILITADOS`).
 
-La clave **nunca** va al repositorio, ni al navegador, ni a los logs. El repo es público:
-si alguna vez se pega una clave ahí, hay que rotarla en Stripe.
+La clave **nunca** va al repositorio, ni al navegador, ni a los logs.
 
 ## Cómo funciona el cobro
 
-1. El alumno toca **Comprar tokens** → `GET /api/precios` (planes desde el servidor).
-2. Elige un plan → `POST /api/pago/checkout` → el servidor crea la sesión de Stripe con
-   `Idempotency-Key` (dos clics seguidos no generan dos cobros) y devuelve la URL de la pasarela.
-3. El navegador va a `checkout.stripe.com`. **La tarjeta la escribe el alumno en Stripe**; Eros no
-   la ve, no la recibe y no la guarda.
-4. Stripe vuelve a `/pago?sesion=cs_...`. Esa página consulta `GET /api/pago/estado`, el servidor le
-   pregunta a Stripe por esa sesión (nunca confía en el navegador) y, si `payment_status == paid`,
-   acredita los mensajes.
-5. También se acredita por webhook firmado (`POST /api/stripe/webhook`, HMAC-SHA256, tolerancia 300 s).
+1. El alumno elige un plan → `POST /api/pago/checkout` con `{plan}`.
+2. El servidor crea la sesión de Stripe con `Idempotency-Key` (dos clics = un cobro) y devuelve la URL.
+3. El navegador va a `checkout.stripe.com`: la tarjeta se escribe en Stripe, Eros no la ve.
+4. Stripe vuelve a `/pago?sesion=cs_...`. Esa página consulta `GET /api/pago/estado`; el servidor le
+   pregunta a Stripe (nunca confía en el navegador) y acredita si `payment_status == paid`.
+5. Si el pago no se completa o la sesión vence, la misma página muestra **"El pago no se completó"**
+   con el detalle, sin acreditar nada.
+6. También se acredita por webhook firmado (`POST /api/stripe/webhook`, HMAC-SHA256, tolerancia 300 s).
 
-## Cuota: cómo se gastan los mensajes comprados
+## La API para VS Code, Hermes o Cline
 
-- Cada clave de invitación sigue dando **10 mensajes** (`MENSAJES_POR_CLAVE`).
-- Cuando la clave se agota, los mensajes salen del **saldo comprado** (`datos/saldos.json`).
-- Los mensajes comprados **no vencen** y no se reinician a medianoche.
-- Si el modelo falla antes de escribir, el mensaje (de la clave o comprado) se devuelve.
+Cada compra de API genera una **clave propia**, derivada del `SESSION_SECRET` y de la sesión de pago:
+no se guarda en ningún archivo legible y se recupera aunque Render borre el disco.
+
+```
+POST https://eros-ai.onrender.com/v1/chat/completions
+Authorization: Bearer eros_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+Content-Type: application/json
+
+{"model":"eros-ai","messages":[{"role":"user","content":"hola"}]}
+```
+
+Respuesta en formato OpenAI (`choices[0].message.content`, `usage`). También existe
+`POST /api/v1/chat` con respuesta simple (`{"respuesta": "..."}`) y `GET /api/v1/estado` con el saldo.
+
+Cada llamada descuenta una petición. Al agotarse responde 429 con el aviso de comprar otra clave.
+Las claves se ven y se copian desde el panel del profe (sección "claves de API vendidas").
+
+## Cuota del chat
+
+- Cada clave de invitación da **10 mensajes** (`MENSAJES_POR_CLAVE`).
+- Cuando se agota, los mensajes salen del saldo comprado (`datos/saldos.json`).
+- Los mensajes comprados no vencen y no se reinician a medianoche.
+- Si el modelo falla antes de escribir, el mensaje vuelve.
 
 ## Idempotencia y disco efímero
 
-- Cada sesión de pago se acredita **una sola vez**: la marca queda en `datos/compras.json` por `cs_...`.
-- Render free borra el disco al reiniciar. Al arrancar, un hilo de fondo (cada 10 minutos) **reconcilia**
-  contra Stripe: lista las sesiones pagadas y vuelve a acreditar las que falten. Un pago no se pierde
-  aunque el archivo desaparezca.
-- Lo que sí se pierde en un reinicio son los **contadores de gasto** (no el saldo pagado, porque se
-  reconstruye desde Stripe).
+- Cada sesión de pago se acredita **una sola vez**, marcada por `cs_...` en `datos/compras.json`.
+- Un hilo de fondo reconcilia contra Stripe cada 10 minutos: si Render borra el disco, los saldos
+  pagados se reconstruyen solos.
+- Las claves de API son derivadas, así que siguen funcionando después de un reinicio.
 
-## Para probar sin cobrar
+## Probar sin cobrar
 
-1. Crear claves de **modo test** en Stripe (`sk_test_...`, `pk_test_...`) y ponerlas en el `.env` local.
-2. Tarjeta de prueba: `4242 4242 4242 4242`, cualquier fecha futura, cualquier CVC.
-3. `python pruebas\pagos.py` → 34 comprobaciones sin red (precios, firma, acreditación, cuota).
-4. `python pruebas\pagos.py` con `STRIPE_API` apuntando a un Stripe de mentira prueba el flujo completo
-   sin mover dinero (ver `probar_pago_e2e.py` en la carpeta temporal).
-
-## Dónde se ve la plata
-
-Panel del profe → **ventas de mensajes (Stripe)**: recaudado, ventas pagadas, mensajes vendidos,
-neto y margen, pagos que quedaron sin completar, comisión de Stripe y la tabla de las últimas ventas.
+1. Claves de modo test (`sk_test_...`) en el `.env` local.
+2. Tarjeta `4242 4242 4242 4242`, cualquier fecha futura, cualquier CVC.
+3. `python pruebas\pagos.py` → 51 comprobaciones sin red (precios, márgenes > 50%, firma del webhook,
+   acreditación, cuota, claves de API).
 
 ## Reembolsos
 
-Se hacen desde el panel de Stripe (Payments → el pago → Refund). Stripe devuelve el dinero y Eros
-**no** descuenta los mensajes ya acreditados: si querés quitarle el saldo, borrá la entrada del alumno
-en `datos/saldos.json` (o pedime el botón y lo agrego).
+Se hacen desde Stripe (Payments → el pago → Refund). Eros no descuenta el saldo acreditado: si querés
+quitarlo, borrá la entrada del alumno en `datos/saldos.json`.
