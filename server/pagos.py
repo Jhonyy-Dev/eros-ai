@@ -56,21 +56,25 @@ VERSION_API = "2024-06-20"
 MONEDA = "usd"
 
 # ------------------------------------------------------------------ planes
+# Se vende MENSAJES, no tokens crudos: un mensaje es una respuesta completa y el tope lo pone
+# MAX_TOKENS del servidor. Vendiendo tokens, una sola respuesta larga (hasta 20k tokens) se
+# comeria el saldo de golpe y el alumno no podria calcular cuanto le queda. El mensaje es
+# predecible para el y para el costo: ~US$ 0,006 cada uno, incluyendo reintentos.
 # El precio por mensaje baja al subir de plan: engancha a comprar el paquete grande.
-# Matematica (costo estimado del modelo US$ 0,006 por mensaje, incluye reintentos):
-#   Inicio    10 -> 700  msg | modelo 4,20 | Stripe 0,59 (2,9%+0,30) | neto 5,21 (52%)
-#   Curso     25 -> 2000 msg | modelo 12,00| Stripe 1,03               | neto 11,97 (48%)
-#   Semestre  50 -> 4500 msg | modelo 27,00| Stripe 1,75               | neto 21,25 (43%)
-#   Pro      100 -> 10000 msg| modelo 60,00| Stripe 3,20               | neto 36,80 (37%)
-# Si el costo real medido es 0,003 (el normal), el margen sube ~15 puntos en cada plan.
+# Matematica (costo estimado US$ 0,006 por mensaje, comision Stripe 2,9% + US$ 0,30):
+#   Inicio    10 -> 400  msg | modelo 2,40 | Stripe 0,59 | neto 7,01 (70%)
+#   Curso     25 -> 1200 msg | modelo 7,20 | Stripe 1,03 | neto 16,77 (67%)
+#   Semestre  50 -> 2800 msg | modelo 16,80| Stripe 1,75 | neto 31,45 (63%)
+#   Pro      100 -> 6500 msg | modelo 39,00| Stripe 3,20 | neto 57,80 (58%)
+# Si el costo real medido es 0,003 (el normal), el margen sube ~10 puntos en cada plan.
 PRECIOS = [
-    {"id": "inicio", "nombre": "Inicio", "usd": 10, "mensajes": 700,
+    {"id": "inicio", "nombre": "Inicio", "usd": 10, "mensajes": 400,
      "nota": "para probar sin compromiso", "destacado": False},
-    {"id": "curso", "nombre": "Curso", "usd": 25, "mensajes": 2000,
+    {"id": "curso", "nombre": "Curso", "usd": 25, "mensajes": 1200,
      "nota": "el más elegido por los alumnos", "destacado": True},
-    {"id": "semestre", "nombre": "Semestre", "usd": 50, "mensajes": 4500,
+    {"id": "semestre", "nombre": "Semestre", "usd": 50, "mensajes": 2800,
      "nota": "aguanta todo el semestre", "destacado": False},
-    {"id": "pro", "nombre": "Pro", "usd": 100, "mensajes": 10000,
+    {"id": "pro", "nombre": "Pro", "usd": 100, "mensajes": 6500,
      "nota": "mejor precio por mensaje", "destacado": False},
 ]
 
@@ -89,7 +93,8 @@ class ErrorPago(Exception):
 
 # ------------------------------------------------------------------ claves
 def _env(nombre: str) -> str:
-    return (os.environ.get(nombre) or "").strip()
+    v = (os.environ.get(nombre) or "").strip()
+    return v.strip('"').strip("'").strip()
 
 
 def clave_secreta() -> str:

@@ -5,17 +5,21 @@ paga en la página de Stripe y vuelve a Eros, que confirma el pago y le suma los
 
 ## Precios y números
 
+Se vende **mensajes**, no tokens crudos. Un mensaje es una respuesta completa y su costo máximo ya
+está acotado por `MAX_TOKENS`; si se vendieran tokens, una sola respuesta larga (hasta 20.000) se
+comería el saldo de golpe y el alumno no podría calcular cuánto le queda.
+
 | Plan | Precio | Mensajes | Mensajes por dólar | Costo modelo* | Comisión Stripe** | Neto | Margen |
 |---|---|---|---|---|---|---|---|
-| Inicio | US$ 10 | 700 | 70 | 4,20 | 0,59 | 5,21 | 52,1% |
-| Curso | US$ 25 | 2.000 | 80 | 12,00 | 1,03 | 11,97 | 47,9% |
-| Semestre | US$ 50 | 4.500 | 90 | 27,00 | 1,75 | 21,25 | 42,5% |
-| Pro | US$ 100 | 10.000 | 100 | 60,00 | 3,20 | 36,80 | 36,8% |
+| Inicio | US$ 10 | 400 | 40 | 2,40 | 0,59 | 7,01 | 70,1% |
+| Curso | US$ 25 | 1.200 | 48 | 7,20 | 1,03 | 16,77 | 67,1% |
+| Semestre | US$ 50 | 2.800 | 56 | 16,80 | 1,75 | 31,45 | 62,9% |
+| Pro | US$ 100 | 6.500 | 65 | 39,00 | 3,20 | 57,80 | 57,8% |
 
 \* Costo del modelo estimado en **US$ 0,006 por mensaje** (`COSTO_MENSAJE_USD`): incluye la persona
 (~4.000 tokens de entrada), la respuesta, los reintentos y las continuaciones. El costo real medido
 del modelo DeepSeek V4.1 Flash ronda la mitad; el panel del profe muestra el costo medido y
-recalcula el neto con ese número cuando ya hay datos.
+recalcula el neto con ese número cuando ya hay datos (con US$ 0,003 el margen sube ~10 puntos).
 
 \*\* Comisión de Stripe: 2,9% + US$ 0,30 por cobro (tarjeta, Estados Unidos). Si cobrás en otro país
 o con otra tarifa, cambiá el cálculo en `server/pagos.py` (`resumen()`).
