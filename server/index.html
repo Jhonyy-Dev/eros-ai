@@ -295,9 +295,37 @@
   .tiendaSaldo{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em}
   .tiendaSaldo b{color:var(--mint)}
   @media (max-width:760px){ .pestana{padding:7px 14px} }
+
+  /* ================= cristal + lluvia de bits ================= */
+  body{background:#050607}
+  #matrix{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.5}
+  #app{position:relative;z-index:1;background:transparent}
+  #lado{background:rgba(7,9,11,.60);-webkit-backdrop-filter:blur(20px) saturate(125%);
+    backdrop-filter:blur(20px) saturate(125%);border-right-color:rgba(255,255,255,.055)}
+  header,.pie{background:rgba(7,9,11,.52);-webkit-backdrop-filter:blur(20px) saturate(125%);
+    backdrop-filter:blur(20px) saturate(125%);border-color:rgba(255,255,255,.055)}
+  .cajaTexto{background:rgba(8,10,12,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .tarjeta{background:rgba(10,13,16,.48);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border-color:rgba(255,255,255,.07)}
+  .user .burbuja{background:rgba(15,19,23,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border-color:rgba(255,255,255,.07)}
+  .ia .cab .av,.globo,.logo{box-shadow:0 0 0 1px rgba(255,255,255,.06),0 10px 26px rgba(0,0,0,.55)}
+  .tiendaCaja{background:linear-gradient(180deg,rgba(18,21,24,.86),rgba(7,9,11,.94));
+    -webkit-backdrop-filter:blur(26px) saturate(140%);backdrop-filter:blur(26px) saturate(140%)}
+  .plan{background:rgba(9,12,15,.62);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    border-color:rgba(255,255,255,.07)}
+  .plan.sel{background:rgba(14,18,21,.72)}
+  .caja{background:rgba(11,14,17,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .mini,.nuevo,#salir,.btn-serv{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))){
+    #lado,header,.pie{background:#07090b}
+    .tiendaCaja{background:#0b0e11}
+  }
+  @media (prefers-reduced-motion: reduce){ #matrix{opacity:.22} }
 </style>
 </head>
 <body>
+<canvas id="matrix" aria-hidden="true"></canvas>
 <div id="app">
   <aside id="lado">
     <div class="marca">
@@ -370,7 +398,7 @@
         <div id="inicio">
           <div class="globo"><img src="/static/eros.jpg" alt="Eros"></div>
           <h1>Hola, soy Eros</h1>
-          <p>Asistente del curso para programación y tecnología. Sin filtros, con memoria de toda la conversación y respuestas con datos. Cada clave te da <span id="textoLimite">10</span> mensajes; cuando se gastan, pides otra.</p>
+          <p>Asistente del curso para programación y tecnología. Sin filtros, con memoria de toda la conversación y respuestas con datos. Tenés <span id="textoLimite">0</span> mensajes habilitados: se compran en la tienda o te los da el profe.</p>
           <div class="tarjetas" id="tarjetas"></div>
         </div>
       </div>
@@ -521,7 +549,7 @@ async function estado(){
     const d = await (await fetch('/api/estado')).json();
     if (!d.sesion){ location.href = '/login'; return; }
     $('#quien').textContent = d.nombre;
-    $('#textoLimite').textContent = d.mensajes_por_clave || d.limite_dia;
+    $('#textoLimite').textContent = d.cuota_por_clave ? d.restantes_clave : d.restantes_hoy;
     const rest = d.cuota_por_clave ? d.restantes_clave : d.restantes_hoy;
     const tope = d.cuota_por_clave ? d.mensajes_por_clave : d.limite_dia;
     const extra = d.extra || 0;
@@ -909,6 +937,48 @@ if (new URLSearchParams(location.search).get('pago') === 'cancelado'){
   aviso('Pago cancelado: no se cobró nada.', 9000);
   history.replaceState({}, '', '/');
 }
+
+/* lluvia de bits detras del cristal */
+(function(){
+  const c = document.getElementById('matrix');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const paso = 16;
+  let W = 0, H = 0, cols = 0, gotas = [], t = null;
+  function medir(){
+    const r = Math.min(window.devicePixelRatio || 1, 1.6);
+    W = window.innerWidth; H = window.innerHeight;
+    c.width = Math.floor(W * r); c.height = Math.floor(H * r);
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    ctx.font = '13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    cols = Math.ceil(W / paso);
+    gotas = new Array(cols).fill(0).map(() => -Math.random() * H);
+    ctx.clearRect(0, 0, W, H);
+  }
+  function cuadro(){
+    ctx.fillStyle = 'rgba(5,6,7,.18)';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < cols; i++){
+      const y = gotas[i];
+      ctx.fillStyle = Math.random() < 0.1 ? 'rgba(255,255,255,.55)' : 'rgba(200,212,206,.16)';
+      ctx.fillText(Math.random() < 0.5 ? '0' : '1', i * paso, y);
+      gotas[i] = y > H + 60 ? -Math.random() * 260 : y + 14;
+    }
+    t = setTimeout(cuadro, 70);
+  }
+  medir();
+  if (quieto){
+    ctx.fillStyle = 'rgba(200,212,206,.2)';
+    for (let i = 0; i < cols; i++) for (let y = 0; y < H; y += 34) ctx.fillText('0', i * paso, y);
+  } else cuadro();
+  let deb = null;
+  window.addEventListener('resize', () => { clearTimeout(deb); deb = setTimeout(medir, 180); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(t);
+    else if (!quieto) cuadro();
+  });
+})();
 
 pintarLista(); hilo(true); autoAlto(); estado(); setInterval(estado, 30000);
 </script>

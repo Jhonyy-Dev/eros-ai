@@ -64,6 +64,9 @@
   input:focus{border-color:var(--steel)}
   code{border-radius:4px;background:#0b0e10;font-size:12px}
   .nota{font-size:11px;line-height:1.5}
+  .miniNum{width:62px;padding:5px 7px;font:11px var(--mono);border-radius:4px;border:1px solid var(--line);
+    background:#08090b;color:var(--fg);outline:none;text-align:center}
+  .miniNum:focus{border-color:var(--steel)}
   a{text-decoration:none;border-bottom:1px solid #2a3136}
   a:hover{color:var(--fg);border-color:var(--steel)}
 </style>
@@ -96,7 +99,7 @@
   </div>
   <div class="ok" id="ok"></div>
   <table style="margin-top:12px">
-    <thead><tr><th>alumno</th><th>código de invitación</th><th>estado</th><th>msj hoy</th><th>tokens</th><th>acciones</th></tr></thead>
+    <thead><tr><th>alumno</th><th>código</th><th>estado</th><th>msj hoy</th><th>tokens</th><th>saldo</th><th>habilitar</th><th>acciones</th></tr></thead>
     <tbody id="alumnos"></tbody>
   </table>
 
@@ -244,10 +247,13 @@ async function pintar(){
   $('#alumnos').innerHTML = (d.alumnos || []).length ? d.alumnos.map(a =>
     '<tr><td>' + a.nombre + '</td><td><code>' + a.codigo + '</code></td><td>' + (a.ultima ? 'última vez ' + a.ultima.slice(11) : 'sin usar') + '</td>' +
     '<td>' + num(a.mensajes) + '</td><td class="mono">' + num(a.tokens) + '</td>' +
+    '<td class="mono">' + num(a.saldo) + '</td>' +
+    '<td><div class="acciones"><input class="miniNum" inputmode="numeric" placeholder="0" data-quien="' + a.nombre + '">' +
+    '<button data-dar="' + a.nombre + '">dar</button></div></td>' +
     '<td><div class="acciones"><button data-rotar="' + a.nombre + '">rotar código</button>' +
     '<button data-borrar="' + a.nombre + '">borrar</button>' +
     '<button data-copiar="' + a.nombre + '">copiar invitación</button></div></td></tr>').join('')
-    : '<tr><td colspan="6">todavía no creaste alumnos</td></tr>';
+    : '<tr><td colspan="8">todavía no creaste alumnos</td></tr>';
   $('#uso').innerHTML = (u.alumnos || []).length ? u.alumnos.map(a =>
     '<tr><td>' + a.nombre + '</td><td>' + num(a.mensajes) + '</td><td class="mono">' + num(a.tokens) + '</td><td class="mono">US$ ' + (a.costo || 0).toFixed(4) + '</td><td class="mono">' + (a.ultima || '-') + '</td></tr>').join('')
     : '<tr><td colspan="5">sin datos todavía</td></tr>';
@@ -312,6 +318,14 @@ document.addEventListener('click', async e => {
   if (bl) { const j = await api('/api/admin/llave/borrar', { codigo: bl.dataset.borrar_llave }); if (j) { decir('llave borrada: ' + j.borrada); pintar(); } }
   const ca = e.target.closest('[data-copiar_api]');
   if (ca) { await copiar(ca.dataset.copiar_api); decir('clave de API copiada:\n' + ca.dataset.copiar_api); }
+  const darb = e.target.closest('[data-dar]');
+  if (darb) {
+    const inp = darb.closest('td').querySelector('input');
+    const cantidad = parseInt((inp && inp.value) || '0', 10);
+    if (!cantidad) { decir('escribí cuántos mensajes dar (podés poner -5 para quitar)'); return; }
+    const j = await api('/api/admin/mensajes', { nombre: darb.dataset.dar, cantidad });
+    if (j) { if (inp) inp.value = ''; decir(j.nombre + ' ahora tiene ' + j.saldo + ' mensajes habilitados'); pintar(); }
+  }
 });
 $('#nuevoNombre').addEventListener('keydown', e => { if (e.key === 'Enter') $('#crear').click(); });
 pintar(); setInterval(pintar, 10000);

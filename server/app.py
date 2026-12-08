@@ -111,6 +111,9 @@ RUTA_ADMIN = "/" + hmac.new(SECRETO, b"eros-panel-militar", hashlib.sha256).hexd
 app = FastAPI(title="Eros")
 DATOS.mkdir(parents=True, exist_ok=True)
 
+# mensajes gratis por clave: 0. Nadie tiene saldo hasta que el admin se lo da o lo compra.
+GRATIS_POR_CLAVE = 0
+
 MENSAJES_AMABLES = {
     402: "El servicio está en mantenimiento, intenta más tarde.",
     429: "Espera un momento antes de enviar otro mensaje.",
@@ -846,12 +849,11 @@ def comprobar_limites(u: dict, nombre: str):
     codigo = clave_con_cuota(nombre)
     if codigo:
         # la clave se gasta UNA vez: 10 mensajes y pidio otra (o compra mas)
-        tope_clave = int(CFG.get("MENSAJES_POR_CLAVE") or 10)
+        tope_clave = GRATIS_POR_CLAVE
         usados = leer_claves_uso().get(codigo, {}).get("mensajes", 0)
         if usados >= tope_clave and pagos.saldo(nombre) <= 0:
-            raise HTTPException(429, "Esta clave ya uso sus " + str(tope_clave) +
-                                " mensajes. Compra mas mensajes en la tienda (boton Comprar tokens) o "
-                                "pedile otra clave al profe. (Tus respuestas quedan guardadas.)")
+            raise HTTPException(429, "Tu clave no tiene mensajes disponibles. Compra un paquete en la "
+                                "tienda (boton Comprar tokens) o pedile al profe que te habilite mensajes.")
     else:
         usado_dia = u["alumnos"].get(nombre, {}).get("mensajes", 0)
         if usado_dia >= tope_dia and pagos.saldo(nombre) <= 0:
@@ -879,7 +881,7 @@ def devolver_mensaje(nombre: str) -> None:
             uso_c[codigo]["mensajes"] -= 1
             guardar_claves_uso(uso_c)
             # si ese mensaje salio del saldo comprado, el credito vuelve
-            if uso_c[codigo]["mensajes"] >= int(CFG.get("MENSAJES_POR_CLAVE") or 10):
+            if uso_c[codigo]["mensajes"] >= GRATIS_POR_CLAVE:
                 pagos.devolver(nombre)
 
 
@@ -902,7 +904,7 @@ def anotar(u: dict, nombre: str) -> None:
         reg_c["ultima"] = reg["ultima"]
         guardar_claves_uso(uso_c)
         # la clave ya esta gastada: este mensaje sale del saldo comprado
-        if reg_c["mensajes"] > int(CFG.get("MENSAJES_POR_CLAVE") or 10):
+        if reg_c["mensajes"] > GRATIS_POR_CLAVE:
             pagos.gastar(nombre)
     elif reg["mensajes"] > int(CFG.get("LIMITE_MENSAJES_DIA") or 100):
         # sin clave (admin): los mensajes de mas salen del saldo comprado
@@ -1186,6 +1188,7 @@ def admin_alumnos(req: Request):
         reg = u["alumnos"].get(nombre, {})
         filas.append({"nombre": nombre, "codigo": codigo, "mensajes": reg.get("mensajes", 0),
                       "tokens": reg.get("tokens", 0), "costo": reg.get("costo", 0.0),
+                      "saldo": pagos.saldo(nombre), "api": pagos.saldo_api(nombre),
                       "ultima": reg.get("ultima", "")})
     return {"alumnos": filas, "enlace": url_publica(), "activos_15min": activos_15min()}
 
@@ -1201,6 +1204,25 @@ def activos_15min() -> int:
         except Exception:
             pass
     return n
+
+
+@app.post("/api/admin/mensajes")
+async def admin_mensajes(req: Request, body: dict = Body(...)):
+    """El admin habilita (o quita) mensajes a un alumno. Es la unica fuente gratis."""
+    solo_admin(req)
+    nombre = str(body.get("nombre") or "").strip()
+    try:
+        cantidad = int(body.get("cantidad") or 0)
+    except Exception:
+        raise HTTPException(400, "cantidad invalida")
+    if not nombre or cantidad == 0:
+        raise HTTPException(400, "falta el nombre o la cantidad")
+    real = next((n for n in alumnos() if misma(n, nombre)), None)
+    if not real:
+        raise HTTPException(404, "no existe ese alumno")
+    saldo = pagos.dar_mensajes(real, cantidad)
+    seguro("admin mensajes " + real + " " + ("+" if cantidad > 0 else "") + str(cantidad) + " -> " + str(saldo))
+    return {"nombre": real, "saldo": saldo, "cantidad": cantidad}
 
 
 @app.post("/api/admin/alumno")
@@ -1425,7 +1447,7 @@ def estado(req: Request):
     tope_dia = int(CFG.get("LIMITE_MENSAJES_DIA") or 100)
     reg = u["alumnos"].get(nombre or "", {"mensajes": 0, "tokens": 0})
     clave_cta = clave_con_cuota(nombre or "") if nombre else None
-    tope_clave = int(CFG.get("MENSAJES_POR_CLAVE") or 10)
+    tope_clave = GRATIS_POR_CLAVE
     usados_clave = leer_claves_uso().get(clave_cta or "", {}).get("mensajes", 0)
     extra = pagos.saldo(nombre or "")
     return {

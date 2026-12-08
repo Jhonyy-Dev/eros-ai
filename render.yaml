@@ -44,7 +44,7 @@ services:
       - key: COLA_RETENCION
         value: "100"
       - key: MENSAJES_POR_CLAVE
-        value: "10"
+        value: "0"
       - key: COSTO_MENSAJE_USD
         value: "0.006"
       - key: STRIPE_SECRET_KEY

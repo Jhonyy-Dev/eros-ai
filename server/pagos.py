@@ -190,6 +190,21 @@ def saldo(alias: str) -> int:
     return max(0, int(reg.get("extra") or 0))
 
 
+def dar_mensajes(alias: str, cantidad: int) -> int:
+    """El admin habilita mensajes a mano (positivo) o los quita (negativo). Devuelve el saldo."""
+    if not alias:
+        return 0
+    with CANDADO:
+        d = saldos()
+        reg = d.setdefault(alias, {"extra": 0, "api": 0, "comprado": 0, "gastado": 0, "usd": 0.0, "compras": 0})
+        reg["extra"] = max(0, int(reg.get("extra") or 0) + int(cantidad))
+        if int(cantidad) > 0:
+            reg["regalados"] = int(reg.get("regalados") or 0) + int(cantidad)
+        reg["ultima"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        _guardar(ARCHIVO_SALDOS, d)
+        return int(reg["extra"])
+
+
 def comprados(alias: str) -> int:
     if not alias:
         return 0
