@@ -298,7 +298,7 @@
 
   /* ================= cristal + lluvia de bits ================= */
   body{background:#050607}
-  #matrix{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.5}
+  #matrix{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.42;contain:strict}
   #app{position:relative;z-index:1;background:transparent}
   #lado{background:rgba(7,9,11,.60);-webkit-backdrop-filter:blur(20px) saturate(125%);
     backdrop-filter:blur(20px) saturate(125%);border-right-color:rgba(255,255,255,.055)}
@@ -938,45 +938,68 @@ if (new URLSearchParams(location.search).get('pago') === 'cancelado'){
   history.replaceState({}, '', '/');
 }
 
-/* lluvia de bits detras del cristal */
+/* lluvia de bits detras del cristal: lenta, separada y liviana */
 (function(){
   const c = document.getElementById('matrix');
   if (!c) return;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { alpha: true });
   const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const paso = 16;
-  let W = 0, H = 0, cols = 0, gotas = [], t = null;
+  const ahorro = !!(navigator.connection && navigator.connection.saveData);
+  const flojo = (navigator.hardwareConcurrency || 8) <= 4;
+  const movil = () => window.innerWidth < 760;
+  let W = 0, H = 0, cols = 0, gotas = [], t = null, ultimo = 0;
+
+  function pasoX(){ return movil() ? 34 : (flojo ? 30 : 26); }
+  function pasoY(){ return movil() ? 34 : (flojo ? 32 : 28); }
+  function ritmo(){ return movil() ? 120 : (flojo ? 110 : 85); }
+
   function medir(){
-    const r = Math.min(window.devicePixelRatio || 1, 1.6);
+    const r = Math.min(window.devicePixelRatio || 1, movil() ? 1 : 1.35);
     W = window.innerWidth; H = window.innerHeight;
     c.width = Math.floor(W * r); c.height = Math.floor(H * r);
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.font = '13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    cols = Math.ceil(W / paso);
-    gotas = new Array(cols).fill(0).map(() => -Math.random() * H);
+    cols = Math.floor(W / pasoX());
+    gotas = new Array(cols).fill(0).map(() => Math.random() * -H);
     ctx.clearRect(0, 0, W, H);
   }
-  function cuadro(){
-    ctx.fillStyle = 'rgba(5,6,7,.18)';
+
+  function cuadro(ahora){
+    if (ahora - ultimo < ritmo() - 8){ t = requestAnimationFrame(cuadro); return; }
+    ultimo = ahora;
+    ctx.fillStyle = 'rgba(5,6,7,.30)';        // estela corta: los digitos no se amontonan
     ctx.fillRect(0, 0, W, H);
+    const px = pasoX(), py = pasoY();
     for (let i = 0; i < cols; i++){
+      if (Math.random() < 0.30) continue;      // columnas salteadas: lluvia rala, no una pared
       const y = gotas[i];
-      ctx.fillStyle = Math.random() < 0.1 ? 'rgba(255,255,255,.55)' : 'rgba(200,212,206,.16)';
-      ctx.fillText(Math.random() < 0.5 ? '0' : '1', i * paso, y);
-      gotas[i] = y > H + 60 ? -Math.random() * 260 : y + 14;
+      if (y > -20 && y < H + 20){
+        ctx.fillStyle = Math.random() < 0.14 ? 'rgba(255,255,255,.62)' : 'rgba(214,224,220,.20)';
+        ctx.fillText(Math.random() < 0.5 ? '0' : '1', i * px, y);
+      }
+      gotas[i] = y > H + 80 ? -Math.random() * 320 : y + py;
     }
-    t = setTimeout(cuadro, 70);
+    if (!document.hidden) t = requestAnimationFrame(cuadro);
   }
+
   medir();
-  if (quieto){
-    ctx.fillStyle = 'rgba(200,212,206,.2)';
-    for (let i = 0; i < cols; i++) for (let y = 0; y < H; y += 34) ctx.fillText('0', i * paso, y);
-  } else cuadro();
+  if (quieto || ahorro){
+    ctx.fillStyle = 'rgba(214,224,220,.18)';
+    const px = pasoX(), py = pasoY();
+    for (let i = 0; i < cols; i += 2)
+      for (let y = 0; y < H; y += py * 2) ctx.fillText('0', i * px, y);
+  } else {
+    t = requestAnimationFrame(cuadro);
+  }
+
   let deb = null;
-  window.addEventListener('resize', () => { clearTimeout(deb); deb = setTimeout(medir, 180); });
+  window.addEventListener('resize', () => {
+    clearTimeout(deb);
+    deb = setTimeout(() => { medir(); if (quieto || ahorro) return; clearTimeout(t); ultimo = 0; t = requestAnimationFrame(cuadro); }, 220);
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearTimeout(t);
-    else if (!quieto) cuadro();
+    if (document.hidden){ if (t) cancelAnimationFrame(t); t = null; }
+    else if (!quieto && !ahorro && !t){ ultimo = 0; t = requestAnimationFrame(cuadro); }
   });
 })();
 
