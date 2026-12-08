@@ -1646,10 +1646,11 @@ def pago_estado(req: Request, sid: str = ""):
 
 @app.post("/api/stripe/webhook")
 async def stripe_webhook(req: Request):
-    """Aviso firmado de Stripe. Se verifica con HMAC y se acredita una sola vez."""
+    """Aviso de Stripe. Con firma se cree el cuerpo; sin firma se le pregunta a Stripe."""
     cuerpo = await req.body()
     firma = req.headers.get("stripe-signature") or ""
-    if not pagos.firma_ok(cuerpo, firma):
+    firmado = pagos.firma_ok(cuerpo, firma)
+    if pagos.webhook_secreto() and not firmado:
         seguro("stripe webhook firma invalida " + ip_real(req))
         raise HTTPException(400, "firma invalida")
     try:
@@ -1657,20 +1658,42 @@ async def stripe_webhook(req: Request):
     except Exception:
         raise HTTPException(400, "json invalido")
     tipo = str(evento.get("type") or "")
+    obj = ((evento.get("data") or {}).get("object") or {})
+    sid = obj.get("id") if isinstance(obj.get("id"), str) else ""
+
+    if not firmado:
+        # nadie firma: no se cree el cuerpo, se consulta la sesion en Stripe (esa es la verdad)
+        if not sid.startswith("cs_"):
+            return {"recibido": True, "verificado": False}
+        try:
+            e = pagos.estado_sesion(sid)
+        except pagos.ErrorPago as ex:
+            seguro("stripe webhook sin verificar: " + ex.mensaje)
+            return {"recibido": True, "verificado": False}
+        if not e.get("pagado"):
+            return {"recibido": True, "verificado": True, "pagado": False}
+        try:
+            r = pagos.acreditar(e["id"], e["alias"], e["plan"], e["mensajes"], e["monto"], "webhook-verificado")
+        except pagos.ErrorPago as ex:
+            seguro("stripe webhook error " + ex.mensaje)
+            return {"recibido": True, "verificado": False}
+        seguro("pago webhook verificado " + str(e["alias"]) + " " + str(e["plan"]) +
+               (" acreditado" if r["nuevo"] else " repetido"))
+        return {"recibido": True, "verificado": True, "pagado": True, "nuevo": r["nuevo"]}
+
     if tipo in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
-        obj = ((evento.get("data") or {}).get("object") or {})
         if obj.get("payment_status") == "paid" or tipo.endswith("async_payment_succeeded"):
             meta = obj.get("metadata") or {}
             alias, plan = meta.get("alias"), meta.get("plan")
             if alias and plan:
                 try:
-                    r = pagos.acreditar(obj.get("id") or "", alias, plan, int(meta.get("mensajes") or 0),
+                    r = pagos.acreditar(sid, alias, plan, int(meta.get("mensajes") or 0),
                                         (obj.get("amount_total") or 0) / 100, "webhook")
                     seguro("pago webhook " + ("acreditado " if r["nuevo"] else "repetido ") +
                            str(alias) + " " + str(plan))
                 except pagos.ErrorPago as e:
                     seguro("pago webhook error " + e.mensaje)
-    return {"recibido": True}
+    return {"recibido": True, "verificado": True}
 
 
 @app.get("/pago", response_class=HTMLResponse)
