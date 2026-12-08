@@ -217,6 +217,84 @@
     #cortina.ver{display:block}
     .tarjetas{grid-template-columns:1fr}
   }
+  /* ================= acabado militar ================= */
+  :root{ --bg:#060708; --fg:#e8ebe9; --fg2:#8a9297; --line:#1b2024; --soft:#0e1114; --soft2:#0a0c0e;
+    --steel:#c9d2ce; --mint:#86e3ae; --r:10px; }
+  body{background:
+      radial-gradient(1100px 520px at 18% -12%,rgba(201,210,206,.05),transparent 62%),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 4px),
+      var(--bg)}
+  #lado{background:#08090b;border-right-color:#15191c}
+  .marca b{font:600 14px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+  .marca small{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:#6f777c}
+  .nuevo{border-radius:6px;background:transparent;border:1px solid #232a2f;color:var(--fg);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:11px 13px}
+  .nuevo:hover{border-color:var(--steel);opacity:1}
+  .rotulo{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:#6f777c}
+  .item{border-radius:5px;border-left:2px solid transparent}
+  .item:hover{background:#0d1013}
+  .item.act{background:#0d1013;border-left-color:var(--steel)}
+  .item small{font-family:var(--mono);font-size:9px;letter-spacing:.06em}
+  .pie-lado{border-top-color:#15191c}
+  .barra{background:#14181b;height:4px}
+  .barra i{background:var(--mint)}
+  .mini{border-radius:4px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#8a9297}
+  .mini:hover{border-color:var(--steel);color:var(--fg)}
+  #salir{border-radius:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+    border-color:#3a2326;background:rgba(224,89,79,.07);padding:10px 12px}
+  #salir:hover{border-color:#e0594f;background:rgba(224,89,79,.14)}
+  .btn-serv{border-radius:6px;border-color:#1e2429;background:#0b0e11;padding:12px 13px;position:relative;overflow:hidden}
+  .btn-serv::after{content:"";position:absolute;top:-1px;right:-1px;width:10px;height:10px;
+    border-top:1px solid #566159;border-right:1px solid #566159;opacity:.7;transition:.2s}
+  .btn-serv:hover{border-color:#3a453f;box-shadow:0 10px 26px rgba(0,0,0,.5);transform:translateY(-1px)}
+  .btn-serv:hover::after{border-color:var(--steel);opacity:1}
+  .btn-serv b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .btn-serv i{font-size:10.5px;color:#77808a}
+  .btn-serv svg{color:#9aa3a8}
+  .btn-serv:hover svg{color:var(--steel)}
+  header{border-bottom-color:#15191c;background:#08090b}
+  header .titulo{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8a9297}
+  .pastilla{border-radius:4px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:5px 9px;color:#8a9297}
+  .circ{border-radius:5px}
+  #inicio p{font-size:14px}
+  .tarjeta{border-radius:7px;position:relative;background:#0b0e11;border-color:#1b2024}
+  .tarjeta::after{content:"";position:absolute;top:-1px;right:-1px;width:9px;height:9px;
+    border-top:1px solid #566159;border-right:1px solid #566159;opacity:.6}
+  .tarjeta:hover{border-color:#3a453f}
+  .tarjeta b{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+  .user .burbuja{border-radius:9px 9px 3px 9px;background:#0e1216;border-color:#1c2227}
+  .caja{border-radius:7px}
+  .caja .top{font-family:var(--mono);font-size:9px;letter-spacing:.12em;background:#0b0e11}
+  .pie{border-top-color:#15191c;background:#08090b}
+  .cajaTexto{border-radius:8px;border-color:#1c2227;background:#0a0c0e}
+  .cajaTexto:focus-within{border-color:var(--steel);box-shadow:0 0 0 3px rgba(201,210,206,.06)}
+  #enviar{border-radius:6px;background:var(--fg);color:#0a0c0e}
+  #enviar:hover{background:var(--steel)}
+  kbd{border-radius:4px;font-family:var(--mono);font-size:10px}
+  .ayuda{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+  #aviso{border-radius:5px;font-family:var(--mono);font-size:11px}
+  /* tienda */
+  .tiendaCaja{border-radius:12px;border-color:#222a2e}
+  .tiendaCab b{font-size:21px;letter-spacing:-.02em}
+  .pestanas{border-radius:6px;padding:3px;background:#0b0e11}
+  .pestana{border-radius:4px;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
+  .pestana.act{background:var(--fg);color:#060708}
+  .plan{border-radius:8px;border-color:#1e2429;background:#0b0e11;position:relative;overflow:hidden}
+  .plan:hover{transform:translateY(-2px);border-color:#3a453f;box-shadow:0 16px 34px rgba(0,0,0,.55)}
+  .plan.sel{border-color:var(--steel);box-shadow:0 0 0 1px var(--steel) inset}
+  .plan.sel .pPunto{background:var(--fg);border-color:var(--fg);box-shadow:0 0 8px rgba(255,255,255,.5)}
+  .plan .pNom{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em}
+  .plan .pPrecio{font-size:30px}
+  .plan .pCant{font-size:14.5px}
+  .plan .pCant i{font-family:var(--mono);font-size:10.5px}
+  .plan .pExtra{color:var(--mint);background:rgba(134,227,174,.10);border-color:rgba(134,227,174,.34)}
+  .plan .pNota{border-top-color:#1b2024;font-size:11px}
+  .plan .pSello{border-radius:4px;background:#0b0e11;color:#9aa3a8;border-color:#2a3136}
+  .tiendaPie{border-top-color:#15191c}
+  #pagar{border-radius:6px;height:46px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  .tiendaSaldo{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em}
+  .tiendaSaldo b{color:var(--mint)}
+  @media (max-width:760px){ .pestana{padding:7px 14px} }
 </style>
 </head>
 <body>
@@ -235,7 +313,7 @@
       <div class="barra"><i id="barraUso" style="width:0%"></i></div>
       <div id="cuota">— de —</div>
       <a id="salir" href="/logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7.5A3.5 3.5 0 0 0 4 7v10a3.5 3.5 0 0 0 3.5 3.5h6"/><path d="M9.5 12h10"/><path d="M16.5 8.2 20.3 12l-3.8 3.8"/></svg>Salir</a>
-      <div class="fila"><a class="mini" id="btnPanel" href="/panel" style="display:none">Panel</a><button class="mini" id="compartir">copiar enlace</button></div>
+      <div class="fila"><a class="mini" id="btnPanel" href="#" style="display:none">Panel</a><button class="mini" id="compartir">copiar enlace</button></div>
       <div class="servicios">
         <button class="btn-serv" id="pedirApi" title="Usar Eros desde tu IDE">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6 2 12l6 6"/><path d="M16 6l6 6-6 6"/><path d="M13 4 11 20"/></svg>
@@ -463,7 +541,8 @@ async function estado(){
     modeloVisible = d.modelo_visible;
     $('#modelo').textContent = d.modelo_visible;
     $('#modeloLado').textContent = d.modelo_visible;
-    $('#btnPanel').style.display = d.es_admin ? 'grid' : 'none';
+    if (d.panel){ $('#btnPanel').href = d.panel; $('#btnPanel').style.display = 'grid'; }
+    else { $('#btnPanel').style.display = 'none'; }
     $('#enviar').disabled = rest <= 0 || enviando;
     if (d.respaldo_local && (d.backend === 'openrouter')) franja('');
     const seGasto = 'Se gastaron los mensajes de esta clave. Comprá más en la tienda o pedile otra al profe.';

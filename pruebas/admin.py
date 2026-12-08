@@ -1,4 +1,6 @@
 """Prueba del panel secreto: que sea privado, y crear/rotar/borrar alumnos."""
+import hashlib
+import hmac
 import json
 import pathlib
 import sys
@@ -19,6 +21,12 @@ def env_dato(clave, por_defecto=""):
 
 def clave_admin():
     return env_dato("ADMIN_CLAVE")
+
+
+def ruta_admin():
+    """La misma ruta secreta que deriva el servidor del SESSION_SECRET."""
+    secreto = env_dato("SESSION_SECRET") or "eros-secreto"
+    return "/" + hmac.new(secreto.encode(), b"eros-panel-militar", hashlib.sha256).hexdigest()[:12]
 
 
 def sesion_alumno(nombre, codigo):
@@ -47,8 +55,8 @@ def main():
     vacio = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
 
     print("1) el panel es privado")
-    texto = cuerpo(vacio, "/panel")
-    ex.append(ok("sin admin, /panel muestra el login de admin", "clave de admin" in texto))
+    texto = cuerpo(vacio, ruta_admin() + "/panel")
+    ex.append(ok("sin admin, /panel muestra el login de admin", "Clave de acceso" in texto))
     try:
         vacio.open(BASE + "/api/uso", timeout=20)
         ex.append(ok("/api/uso sin admin corta", False))
@@ -57,14 +65,14 @@ def main():
 
     print("2) login de admin")
     malo = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-    malo.open(urllib.request.Request(BASE + "/admin/entrar", data=urllib.parse.urlencode({"usuario": env_dato("ADMIN_USER", "profe"), "clave": "mala"}).encode(),
+    malo.open(urllib.request.Request(BASE + ruta_admin() + "/entrar", data=urllib.parse.urlencode({"usuario": env_dato("ADMIN_USER", "profe"), "clave": "mala"}).encode(),
                                      headers={"Content-Type": "application/x-www-form-urlencoded"}), timeout=20)
-    ex.append(ok("clave mala no abre el panel", "rotar" not in cuerpo(malo, "/panel")))
+    ex.append(ok("clave mala no abre el panel", "rotar" not in cuerpo(malo, ruta_admin() + "/panel")))
 
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-    op.open(urllib.request.Request(BASE + "/admin/entrar", data=urllib.parse.urlencode({"usuario": env_dato("ADMIN_USER", "profe"), "clave": clave_admin()}).encode(),
+    op.open(urllib.request.Request(BASE + ruta_admin() + "/entrar", data=urllib.parse.urlencode({"usuario": env_dato("ADMIN_USER", "profe"), "clave": clave_admin()}).encode(),
                                    headers={"Content-Type": "application/x-www-form-urlencoded"}), timeout=20)
-    texto = cuerpo(op, "/panel")
+    texto = cuerpo(op, ruta_admin() + "/panel")
     ex.append(ok("clave correcta abre el panel", "Panel secreto de Eros" in texto and "rotar código" in texto))
 
     def admin_post(ruta, cuerpo_json):

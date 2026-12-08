@@ -33,12 +33,45 @@
   input:focus{border-color:var(--fg)}
   .ok{border:1px solid var(--line);border-left:3px solid #7ddc8b;border-radius:10px;padding:8px 11px;margin-top:10px;font-size:12.5px;display:none;white-space:pre-wrap}
   .mono{font-family:var(--mono)}
+  /* ================= acabado militar ================= */
+  :root{ --bg:#060708; --fg:#e8ebe9; --fg2:#8a9297; --line:#1b2024; --soft:#0d1013; --steel:#c9d2ce; --mint:#86e3ae; }
+  body{background:
+      radial-gradient(1000px 480px at 15% -10%,rgba(201,210,206,.05),transparent 62%),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 4px),
+      var(--bg);
+    font-size:13.5px}
+  h1{font-weight:650;letter-spacing:-.01em}
+  h1 .sello{border-radius:5px;background:var(--steel);color:#060708}
+  h2{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:#7f888d;
+    border-top:1px solid var(--line);padding-top:14px}
+  h2::before{content:"";display:inline-block;width:6px;height:6px;background:var(--steel);
+    margin-right:9px;vertical-align:1px}
+  .t{position:relative;border-radius:7px;background:#0c0f12;border-color:#1e2429}
+  .t::after{content:"";position:absolute;top:-1px;right:-1px;width:9px;height:9px;
+    border-top:1px solid #566159;border-right:1px solid #566159;opacity:.7}
+  .t .k{font-family:var(--mono);font-size:9px;letter-spacing:.14em}
+  .t .v{font-size:19px;letter-spacing:-.01em}
+  .t .v:first-letter{letter-spacing:0}
+  table{border-radius:7px;border-color:#1b2024}
+  th{font-family:var(--mono);font-size:9px;letter-spacing:.14em;background:#0b0e10}
+  td{border-color:#161b1f}
+  tr:hover td{background:#0c0f12}
+  button{border-radius:5px;font-family:var(--mono);font-size:9.5px;text-transform:uppercase;
+    letter-spacing:.08em;padding:6px 10px;background:#0b0e10}
+  button:hover{border-color:var(--steel);color:var(--fg)}
+  button.principal{background:var(--steel);color:#060708;border-color:var(--steel)}
+  input{border-radius:5px;background:#08090b}
+  input:focus{border-color:var(--steel)}
+  code{border-radius:4px;background:#0b0e10;font-size:12px}
+  .nota{font-size:11px;line-height:1.5}
+  a{text-decoration:none;border-bottom:1px solid #2a3136}
+  a:hover{color:var(--fg);border-color:var(--steel)}
 </style>
 </head>
 <body>
 <div class="col">
   <h1><span class="sello">E</span> Panel secreto de Eros</h1>
-  <div class="nota">Solo el profe entra acá · <a href="/admin/a-chat">entrar al chat como admin</a> · <a href="/">ir al chat</a> · <a href="/admin/salir" style="display:inline-flex;align-items:center;gap:5px;color:#ff5a5a;font-weight:600;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7.5A3.5 3.5 0 0 0 4 7v10a3.5 3.5 0 0 0 3.5 3.5h6"/><path d="M9.5 12h10"/><path d="M16.5 8.2 20.3 12l-3.8 3.8"/></svg>salir</a> · se refresca cada 10 s</div>
+  <div class="nota">Solo el profe entra acá · <a href="__RUTA__/a-chat">entrar al chat como admin</a> · <a href="/">ir al chat</a> · <a href="__RUTA__/salir" style="display:inline-flex;align-items:center;gap:5px;color:#ff5a5a;font-weight:600;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7.5A3.5 3.5 0 0 0 4 7v10a3.5 3.5 0 0 0 3.5 3.5h6"/><path d="M9.5 12h10"/><path d="M16.5 8.2 20.3 12l-3.8 3.8"/></svg>salir</a> · se refresca cada 10 s</div>
 
   <div class="tarjetas" id="tarjetas"></div>
 

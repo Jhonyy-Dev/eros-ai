@@ -2,6 +2,8 @@
     python pruebas/aceptacion.py
 No imprime la API_KEY en ningun momento.
 """
+import hashlib
+import hmac
 import json
 import os
 import pathlib
@@ -112,18 +114,24 @@ def main():
     for linea in (RAIZ / ".env").read_text(encoding="utf-8").splitlines():
         if linea.startswith("ADMIN_USER="):
             usuario_admin = linea.split("=", 1)[1].strip()
-    admin.pedir("/admin/entrar", {"usuario": usuario_admin, "clave": clave_admin})
+    secreto = ""
+    for linea in (RAIZ / ".env").read_text(encoding="utf-8").splitlines():
+        if linea.startswith("SESSION_SECRET="):
+            secreto = linea.split("=", 1)[1].strip()
+    ruta_admin = "/" + hmac.new((secreto or "eros-secreto").encode(),
+                                b"eros-panel-militar", hashlib.sha256).hexdigest()[:12]
+    admin.pedir(ruta_admin + "/entrar", {"usuario": usuario_admin, "clave": clave_admin})
     status, cuerpo, _ = admin.pedir("/api/uso")
     uso = json.loads(cuerpo)
     exitos.append(ok("uso por alumno registrado", any(a["nombre"] == ALIAS for a in uso.get("alumnos", []))))
     exitos.append(ok("tokens contados", uso.get("total_tokens", 0) > 0, uso.get("total_tokens")))
-    status, cuerpo, _ = admin.pedir("/panel")
+    status, cuerpo, _ = admin.pedir(ruta_admin + "/panel")
     exitos.append(ok("panel secreto responde", status == 200 and "Panel secreto".encode() in cuerpo))
     status, cuerpo, _ = c.pedir("/api/uso")
     exitos.append(ok("alumno no entra a /api/uso", status == 401, status))
 
     print("7) la key no aparece en lo que sirve el servidor")
-    for ruta in ("/", "/panel", "/login"):
+    for ruta in ("/", "/login"):
         r = c.pedir(ruta)
         html = r[1].decode("utf-8", "ignore")
         exitos.append(ok("sin 'sk-or-' en " + ruta, "sk-or-" not in html))

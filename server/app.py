@@ -105,6 +105,8 @@ SECRETO = (CFG.get("SESSION_SECRET") or "eros-secreto").encode()
 pagos.usar_secreto(SECRETO.decode())
 COOKIE = "eros_sesion"
 COOKIE_ADMIN = "eros_admin"
+# ruta secreta del panel: derivada del SESSION_SECRET, distinta en cada despliegue
+RUTA_ADMIN = "/" + hmac.new(SECRETO, b"eros-panel-militar", hashlib.sha256).hexdigest()[:12]
 
 app = FastAPI(title="Eros")
 DATOS.mkdir(parents=True, exist_ok=True)
@@ -1020,31 +1022,52 @@ def index(req: Request):
     return html.replace("__URL_PUBLICA__", url_publica())
 
 
-@app.get("/panel", response_class=HTMLResponse)
+def es_local(req: Request) -> bool:
+    host = (req.headers.get("host") or "").split(":")[0].lower()
+    return host in ("127.0.0.1", "localhost", "0.0.0.0")
+
+
+@app.get(RUTA_ADMIN + "/panel", response_class=HTMLResponse)
 def panel(req: Request):
     if not es_admin(req):
-        return RedirectResponse("/admin", status_code=303)
-    return (RAIZ / "server" / "panel.html").read_text(encoding="utf-8")
+        return RedirectResponse(RUTA_ADMIN, status_code=303)
+    html = (RAIZ / "server" / "panel.html").read_text(encoding="utf-8")
+    return html.replace("__RUTA__", RUTA_ADMIN)
+
+
+@app.get(RUTA_ADMIN, response_class=HTMLResponse)
+def vista_admin(req: Request):
+    if es_admin(req):
+        return RedirectResponse(RUTA_ADMIN + "/panel", status_code=303)
+    return (RAIZ / "server" / "admin.html").read_text(encoding="utf-8").replace("__RUTA__", RUTA_ADMIN)
+
+
+# atajos viejos: solo desde la propia maquina; en internet responden 404
+@app.get("/panel", response_class=HTMLResponse)
+def panel_local(req: Request):
+    if not es_local(req):
+        raise HTTPException(404, "no existe")
+    return panel(req)
 
 
 @app.get("/admin", response_class=HTMLResponse)
-def vista_admin(req: Request):
-    if es_admin(req):
-        return RedirectResponse("/panel", status_code=303)
-    return (RAIZ / "server" / "admin.html").read_text(encoding="utf-8")
+def admin_local(req: Request):
+    if not es_local(req):
+        raise HTTPException(404, "no existe")
+    return vista_admin(req)
 
 
-@app.post("/admin/entrar")
+@app.post(RUTA_ADMIN + "/entrar")
 async def admin_entrar(req: Request):
     datos = parse_qs((await req.body()).decode("utf-8", "ignore"))
     ip = ip_real(req)
     try:
         limitar("a:" + ip, int(CFG.get("TOPE_ADMIN_MINUTO") or 20), 60, "admin")
     except HTTPException:
-        return RedirectResponse("/admin?error=prisa", status_code=303)
+        return RedirectResponse(RUTA_ADMIN + "?error=prisa", status_code=303)
     if _bloqueado(ip):
         seguro("403 admin bloqueado " + ip)
-        return RedirectResponse("/admin?error=2", status_code=303)
+        return RedirectResponse(RUTA_ADMIN + "?error=2", status_code=303)
     usuario = limpio_valor((datos.get("usuario") or [""])[0])
     clave = limpio_valor((datos.get("clave") or [""])[0])
     tabla = alumnos()
@@ -1055,19 +1078,19 @@ async def admin_entrar(req: Request):
     if not user_ok or not clave_ok:
         _fallo_admin(ip)
         seguro("login admin fallido " + ip + " usuario=" + usuario)
-        return RedirectResponse("/admin?error=1", status_code=303)
+        return RedirectResponse(RUTA_ADMIN + "?error=1", status_code=303)
     _ok_admin(ip)
-    r = RedirectResponse("/panel", status_code=303)
+    r = RedirectResponse(RUTA_ADMIN + "/panel", status_code=303)
     r.set_cookie(COOKIE_ADMIN, galleta_admin(), httponly=True, samesite="lax", secure=es_seguro(req),
                  max_age=60 * 60 * 24 * 90)
     return r
 
 
-@app.get("/admin/a-chat")
+@app.get(RUTA_ADMIN + "/a-chat")
 def admin_a_chat(req: Request):
     """Entra al chat con la cuenta del admin, sin llave."""
     if not es_admin(req):
-        return RedirectResponse("/admin", status_code=303)
+        return RedirectResponse(RUTA_ADMIN, status_code=303)
     usuario = CFG.get("ADMIN_USER") or "profe"
     tabla = alumnos()
     if usuario not in tabla:
@@ -1141,9 +1164,9 @@ async def admin_limpiar_llaves(req: Request, body: dict = Body(...)):
     return {"borradas": len(libres)}
 
 
-@app.get("/admin/salir")
+@app.get(RUTA_ADMIN + "/salir")
 def admin_salir():
-    r = RedirectResponse("/admin", status_code=303)
+    r = RedirectResponse(RUTA_ADMIN, status_code=303)
     r.delete_cookie(COOKIE_ADMIN)
     return r
 
@@ -1432,31 +1455,24 @@ def estado(req: Request):
         "api": pagos.saldo_api(nombre or ""),
         "comprados": pagos.comprados(nombre or ""),
         "pagos_activos": pagos.activo(),
+        "panel": (RUTA_ADMIN + "/panel")
+        if (es_admin(req) or misma(nombre or "", CFG.get("ADMIN_USER") or "")) else "",
     }
 
 
 @app.get("/api/diag")
 def diag(req: Request):
-    """Que credenciales de admin tiene cargadas el servidor, sin revelar la clave."""
-    clave = CFG.get("ADMIN_CLAVE") or ""
-    usuario = CFG.get("ADMIN_USER") or ""
-    tabla = alumnos()
-    real = next((n for n in tabla if misma(n, usuario)), None)
+    """Estado del servidor para el admin. No revela ninguna credencial."""
+    solo_admin(req)
     return {
-        "usuario_admin": usuario,
-        "clave_largo": len(clave),
-        "clave_inicio": clave[:3],
-        "clave_fin": clave[-2:],
-        "clave_sin_basura": clave == limpio_valor(clave),
-        "coincide_con_prueba123": misma(clave, "Prueba123@"),
-        "clave_de_rescate_en_alumnos": (tabla.get(real) if real else ""),
-        "alumnos_configurados": len(tabla),
+        "alumnos_configurados": len(alumnos()),
         "backend": CFG.get("BACKEND") or "openrouter",
         "modelo": models.activo(CFG)["visible"],
-        "datos_dir": str(DATOS),
         "retencion": RETENCION,
         "cierres_limpios": len(CIERRES_PREGUNTA),
         "titubeos": len(HEDGES),
+        "ruta_admin": RUTA_ADMIN,
+        "pagos": pagos.activo(),
     }
 
 
@@ -1563,8 +1579,7 @@ def uso(req: Request):
 
 @app.get("/api/diagnostico")
 def diagnostico(req: Request):
-    if not sesion(req):
-        raise HTTPException(401, "sin sesion")
+    solo_admin(req)
     key = CFG.get("API_KEY") or ""
     return {
         "modelo_activo": models.activo(CFG)["id"],
