@@ -11,10 +11,10 @@ comería el saldo de golpe y el alumno no podría calcular cuánto le queda.
 
 | Plan | Precio | Mensajes | Mensajes por dólar | Costo modelo* | Comisión Stripe** | Neto | Margen |
 |---|---|---|---|---|---|---|---|
-| Inicio | US$ 10 | 400 | 40 | 2,40 | 0,59 | 7,01 | 70,1% |
-| Curso | US$ 25 | 1.200 | 48 | 7,20 | 1,03 | 16,77 | 67,1% |
-| Semestre | US$ 50 | 2.800 | 56 | 16,80 | 1,75 | 31,45 | 62,9% |
-| Pro | US$ 100 | 6.500 | 65 | 39,00 | 3,20 | 57,80 | 57,8% |
+| Aprendiz | US$ 10 | 100 | 10 | 0,60 | 0,59 | 8,81 | 88,1% |
+| Junior | US$ 25 | 250 | 10 | 1,50 | 1,03 | 22,47 | 89,9% |
+| Developer | US$ 50 | 500 | 10 | 3,00 | 1,75 | 45,25 | 90,5% |
+| Senior Developer | US$ 100 | 1.000 | 10 | 6,00 | 3,20 | 90,80 | 90,8% |
 
 \* Costo del modelo estimado en **US$ 0,006 por mensaje** (`COSTO_MENSAJE_USD`): incluye la persona
 (~4.000 tokens de entrada), la respuesta, los reintentos y las continuaciones. El costo real medido

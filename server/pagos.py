@@ -60,22 +60,21 @@ MONEDA = "usd"
 # MAX_TOKENS del servidor. Vendiendo tokens, una sola respuesta larga (hasta 20k tokens) se
 # comeria el saldo de golpe y el alumno no podria calcular cuanto le queda. El mensaje es
 # predecible para el y para el costo: ~US$ 0,006 cada uno, incluyendo reintentos.
-# El precio por mensaje baja al subir de plan: engancha a comprar el paquete grande.
+# Escalera: 10 mensajes por dolar en todos los planes.
 # Matematica (costo estimado US$ 0,006 por mensaje, comision Stripe 2,9% + US$ 0,30):
-#   Inicio    10 -> 400  msg | modelo 2,40 | Stripe 0,59 | neto 7,01 (70%)
-#   Curso     25 -> 1200 msg | modelo 7,20 | Stripe 1,03 | neto 16,77 (67%)
-#   Semestre  50 -> 2800 msg | modelo 16,80| Stripe 1,75 | neto 31,45 (63%)
-#   Pro      100 -> 6500 msg | modelo 39,00| Stripe 3,20 | neto 57,80 (58%)
-# Si el costo real medido es 0,003 (el normal), el margen sube ~10 puntos en cada plan.
+#   Aprendiz          10 -> 100  msg | modelo 0,60 | Stripe 0,59 | neto  8,81 (88%)
+#   Junior            25 -> 250  msg | modelo 1,50 | Stripe 1,03 | neto 22,47 (90%)
+#   Developer         50 -> 500  msg | modelo 3,00 | Stripe 1,75 | neto 45,25 (91%)
+#   Senior Developer 100 -> 1000 msg | modelo 6,00 | Stripe 3,20 | neto 90,80 (91%)
 PRECIOS = [
-    {"id": "inicio", "nombre": "Inicio", "usd": 10, "mensajes": 400,
-     "nota": "para probar sin compromiso", "destacado": False},
-    {"id": "curso", "nombre": "Curso", "usd": 25, "mensajes": 1200,
+    {"id": "aprendiz", "nombre": "Aprendiz", "usd": 10, "mensajes": 100,
+     "nota": "para arrancar sin compromiso", "destacado": False},
+    {"id": "junior", "nombre": "Junior", "usd": 25, "mensajes": 250,
      "nota": "el más elegido por los alumnos", "destacado": True},
-    {"id": "semestre", "nombre": "Semestre", "usd": 50, "mensajes": 2800,
-     "nota": "aguanta todo el semestre", "destacado": False},
-    {"id": "pro", "nombre": "Pro", "usd": 100, "mensajes": 6500,
-     "nota": "mejor precio por mensaje", "destacado": False},
+    {"id": "developer", "nombre": "Developer", "usd": 50, "mensajes": 500,
+     "nota": "para todo el semestre", "destacado": False},
+    {"id": "senior", "nombre": "Senior Developer", "usd": 100, "mensajes": 1000,
+     "nota": "el que menos trabas tiene", "destacado": False},
 ]
 
 CANDADO = threading.RLock()

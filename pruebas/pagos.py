@@ -54,7 +54,7 @@ for p in planes:
     ok("el plan " + p["id"] + " deja ganancia", neto > 0,
        "neto US$ %.2f" % neto)
 ok("el plan grande deja mas ganancia total que el chico",
-   costos["pro"] > costos["inicio"], costos)
+   costos["senior"] > costos["aprendiz"], costos)
 
 # ---------------------------------------------------------------- 2) firma del webhook
 print("[firma del webhook]")

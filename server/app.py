@@ -1681,6 +1681,12 @@ def admin_ventas(req: Request):
     r["mensajes_servidos"] = servidos
     r["costo_real_servido"] = round(costo_real, 6)
     r["webhook_configurado"] = bool(pagos.webhook_secreto())
+    clave = pagos.clave_secreta()
+    r["stripe"] = {"clave_presente": bool(clave),
+                   "clave_prefijo": clave[:7] if clave else "",
+                   "clave_largo": len(clave),
+                   "parece_secreta": clave.startswith("sk_"),
+                   "webhook_presente": bool(pagos.webhook_secreto())}
     return r
 
 
