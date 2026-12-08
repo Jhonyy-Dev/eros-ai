@@ -152,8 +152,9 @@ async function pintarVentas(){
       '</td><td>' + (x.estado || '') + '</td></tr>').join('')
       : '<tr><td colspan="6">todavía no hay ventas</td></tr>';
     $('#ventaNota').textContent = 'costo por mensaje aplicado: US$ ' + (d.costo_por_mensaje || 0).toFixed(4) +
-      (d.costo_medido ? ' (medido real: US$ ' + d.costo_medido.toFixed(4) + ')' : '') + ' · ' +
-      (d.webhook_configurado ? 'webhook de Stripe activo' : 'sin webhook: cada pago se confirma consultando a Stripe') +
+      (d.costo_medido ? ' (medido real: US$ ' + d.costo_medido.toFixed(4) + ')' : '') +
+      ' · cada pago se confirma consultando a Stripe' +
+      (d.webhook_configurado ? ' y además por webhook firmado' : ' y por el webhook del endpoint') +
       ' · el neto ya descuenta la comisión (2,9% + US$ 0,30) y el costo del modelo.';
     const s = d.stripe || {};
     if (!s.clave_presente){

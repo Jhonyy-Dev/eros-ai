@@ -43,9 +43,12 @@ Es la única fuente; el navegador pide el catálogo a `/api/precios`.
 1. Panel de Render → servicio `eros-ai` → **Environment**.
 2. **Edit** → agregar `STRIPE_SECRET_KEY` con la clave secreta (`sk_live_...`) → **Save Changes**.
    Sin esa variable la tienda muestra "los pagos todavía no están habilitados".
-3. (Opcional) `STRIPE_WEBHOOK_SECRET` para acreditar aunque el alumno cierre el navegador:
-   Stripe → Developers → Webhooks → Add endpoint → `https://eros-ai.onrender.com/api/stripe/webhook`,
-   eventos `checkout.session.completed` y `checkout.session.async_payment_succeeded`.
+3. El webhook ya está creado: endpoint `we_1UkWyv4qmPNKzlX2JkJwXBqM` en Stripe, apuntando a
+   `https://eros-ai.onrender.com/api/stripe/webhook`, con los eventos `checkout.session.completed` y
+   `checkout.session.async_payment_succeeded`. Funciona **sin** cargar el secreto: cada aviso se
+   verifica preguntándole a Stripe si esa sesión está paga (nunca se confía en el cuerpo del aviso).
+   Si algún día cargás `STRIPE_WEBHOOK_SECRET` (Stripe → Webhooks → el endpoint → signing secret),
+   además se exige la firma HMAC y un aviso sin firma se rechaza con 400.
 4. Verificación: `/panel` muestra si la clave llegó (`sk_live… · 107 caracteres · pagos HABILITADOS`).
 
 La clave **nunca** va al repositorio, ni al navegador, ni a los logs.
