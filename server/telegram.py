@@ -51,17 +51,17 @@ RECORDATORIO = (
 
 # precio por mensaje: 10 por dolar, igual que la web de Eros
 PLANES = [
-    {"id": "p10", "usd": 10, "mensajes": 100, "texto": "100 mensajes · US$ 10"},
-    {"id": "p20", "usd": 20, "mensajes": 200, "texto": "200 mensajes · US$ 20"},
-    {"id": "p30", "usd": 30, "mensajes": 300, "texto": "300 mensajes · US$ 30"},
-    {"id": "p50", "usd": 50, "mensajes": 500, "texto": "500 mensajes · US$ 50"},
-    {"id": "p100", "usd": 100, "mensajes": 1000, "texto": "1000 mensajes · US$ 100"},
+    {"id": "p10", "usd": 10, "mensajes": 100, "icono": "🎟️", "texto": "100 mensajes · US$ 10"},
+    {"id": "p20", "usd": 20, "mensajes": 200, "icono": "🎫", "texto": "200 mensajes · US$ 20"},
+    {"id": "p30", "usd": 30, "mensajes": 300, "icono": "💳", "texto": "300 mensajes · US$ 30"},
+    {"id": "p50", "usd": 50, "mensajes": 500, "icono": "💎", "texto": "500 mensajes · US$ 50"},
+    {"id": "p100", "usd": 100, "mensajes": 1000, "icono": "👑", "texto": "1000 mensajes · US$ 100"},
 ]
 PLANES_API = [
-    {"id": "a10", "usd": 10, "mensajes": 60, "texto": "API · 60 peticiones · US$ 10"},
-    {"id": "a20", "usd": 20, "mensajes": 130, "texto": "API · 130 peticiones · US$ 20"},
-    {"id": "a50", "usd": 50, "mensajes": 350, "texto": "API · 350 peticiones · US$ 50"},
-    {"id": "a100", "usd": 100, "mensajes": 800, "texto": "API · 800 peticiones · US$ 100"},
+    {"id": "a10", "usd": 10, "mensajes": 60, "icono": "🔌", "texto": "API · 60 peticiones · US$ 10"},
+    {"id": "a20", "usd": 20, "mensajes": 130, "icono": "🧠", "texto": "API · 130 peticiones · US$ 20"},
+    {"id": "a50", "usd": 50, "mensajes": 350, "icono": "⚙️", "texto": "API · 350 peticiones · US$ 50"},
+    {"id": "a100", "usd": 100, "mensajes": 800, "icono": "🚀", "texto": "API · 800 peticiones · US$ 100"},
 ]
 
 
@@ -196,22 +196,22 @@ def _btn(texto: str, data: str):
 
 def teclado_inicio():
     return [
-        [_btn("Registrarme", "yo:registro"), _btn("Comprar mensajes", "comprar")],
-        [_btn("Quiero la API", "api:menu"), _btn("Mi saldo", "yo:saldo")],
-        [_btn("Cómo funciona", "yo:ayuda"), _btn("Comunidad (pronto)", "pronto:comunidad")],
+        [_btn("\U0001FAAA Registrarme", "yo:registro"), _btn("\U0001F4B3 Comprar mensajes", "comprar")],
+        [_btn("\U0001F50C Quiero la API", "api:menu"), _btn("\U0001F4CA Mi saldo", "yo:saldo")],
+        [_btn("\U0001F4D8 Cómo funciona", "yo:ayuda"), _btn("\U0001F465 Comunidad (pronto)", "pronto:comunidad")],
     ]
 
 
 def teclado_planes():
-    filas = [[_btn(p["texto"], "plan:" + p["id"])] for p in PLANES]
-    filas.append([_btn("API para tu IDE", "api:menu"), _btn("Mi saldo", "yo:saldo")])
-    filas.append([_btn("Tutoriales (pronto)", "pronto:tutoriales")])
+    filas = [[_btn(p.get("icono", "") + " " + p["texto"], "plan:" + p["id"])] for p in PLANES]
+    filas.append([_btn("\U0001F5A5\uFE0F API para tu IDE", "api:menu"), _btn("\U0001F4CA Mi saldo", "yo:saldo")])
+    filas.append([_btn("\U0001F3AC Tutoriales (pronto)", "pronto:tutoriales")])
     return filas
 
 
 def teclado_api():
-    filas = [[_btn(p["texto"], "plan:" + p["id"])] for p in PLANES_API]
-    filas.append([_btn("Volver", "inicio"), _btn("Mi saldo", "yo:saldo")])
+    filas = [[_btn(p.get("icono", "") + " " + p["texto"], "plan:" + p["id"])] for p in PLANES_API]
+    filas.append([_btn("\u21A9\uFE0F Volver", "inicio"), _btn("\U0001F4CA Mi saldo", "yo:saldo")])
     return filas
 
 
@@ -256,7 +256,7 @@ async def _mi_saldo(chat_id) -> None:
     u = d["usuarios"].get(str(chat_id)) or {}
     if not u.get("registrado"):
         await enviar(chat_id, "Primero /registro: te doy " + str(GRATIS) + " mensajes.",
-                     [[_btn("Registrarme", "yo:registro")]])
+                     [[_btn("\U0001FAAA Registrarme", "yo:registro")]])
         return
     pendientes = [p for p in d["pedidos"] if str(p.get("chat")) == str(chat_id) and not p.get("aprobado")]
     await enviar(chat_id,
@@ -295,8 +295,8 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
     pie = ("Pedido #" + str(numero) + "\n" + p["texto"] + "\n\n"
            "Escaneá el QR y pagá el monto exacto. Después mandame el comprobante por acá.\n"
            "Cuando el profe confirma el pago, los mensajes se acreditan solos.")
-    await enviar_qr(chat_id, pie, [[_btn("Ya pagué · avisar", "yo:avise:" + str(numero))],
-                                   [_btn("Mi saldo", "yo:saldo")]])
+    await enviar_qr(chat_id, pie, [[_btn("\u2705 Ya pagué · avisar", "yo:avise:" + str(numero))],
+                                   [_btn("\U0001F4CA Mi saldo", "yo:saldo")]])
 
 
 async def _avisar(chat_id, numero: str) -> None:
@@ -374,7 +374,7 @@ async def _responder_texto(chat_id, texto: str) -> None:
     u = d["usuarios"].get(str(chat_id)) or {}
     if not u.get("registrado"):
         await enviar(chat_id, "Primero /registro: te doy " + str(GRATIS) + " mensajes gratis.",
-                     [[_btn("Registrarme", "yo:registro")]])
+                     [[_btn("\U0001FAAA Registrarme", "yo:registro")]])
         return
     if not _limitar(chat_id):
         await enviar(chat_id, "Frená un segundo: máximo " + str(POR_MINUTO) + " mensajes por minuto.")
