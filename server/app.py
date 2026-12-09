@@ -1483,6 +1483,20 @@ def estado(req: Request):
     }
 
 
+@app.get("/api/admin/memoria")
+def admin_memoria(req: Request):
+    """Prueba en vivo de la memoria del bot: conexion, escritura y lectura."""
+    solo_admin(req)
+    configurada = telegram.bd.disponible()
+    inicio = telegram.bd.init() if configurada else False
+    marca = str(int(time.time()))
+    escrito = telegram.bd.guardar("prueba", {"marca": marca}) if configurada else False
+    leido = telegram.bd.cargar("prueba") if configurada else None
+    return {"configurada": configurada, "tabla": inicio, "escritura": escrito,
+            "lectura": bool(leido), "coincide": bool(leido) and str(leido.get("marca")) == marca,
+            "usuarios_bot": len(telegram._leer()["usuarios"])}
+
+
 @app.get("/api/diag")
 def diag(req: Request):
     """Estado del servidor para el admin. No revela ninguna credencial."""

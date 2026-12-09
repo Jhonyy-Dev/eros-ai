@@ -831,6 +831,7 @@ def iniciar_base() -> None:
 
 
 def iniciar_webhook() -> None:
+    bd.init()
     if not activo():
         return
     threading.Thread(target=_registrar_sync, name="dark-mythos-webhook", daemon=True).start()
