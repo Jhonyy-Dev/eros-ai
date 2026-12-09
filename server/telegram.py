@@ -73,11 +73,39 @@ def token() -> str:
 
 
 def admin_id() -> str:
-    return (os.environ.get("TELEGRAM_ADMIN_ID") or CFG.get("TELEGRAM_ADMIN_ID") or "").strip()
+    return (os.environ.get("TELEGRAM_ADMIN_ID") or CFG.get("TELEGRAM_ADMIN_ID")
+            or "5620884409").strip()
 
 
 def activo() -> bool:
     return bool(token())
+
+
+ARCHIVO_LOG = DATOS / "mythos_log.json"
+
+
+def _log(evento: dict) -> None:
+    try:
+        lista = []
+        if ARCHIVO_LOG.exists():
+            lista = json.loads(ARCHIVO_LOG.read_text(encoding="utf-8")) or []
+        evento["fecha"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        lista.append(evento)
+        ARCHIVO_LOG.write_text(json.dumps(lista[-800:], ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _log_leer() -> list:
+    try:
+        return json.loads(ARCHIVO_LOG.read_text(encoding="utf-8")) if ARCHIVO_LOG.exists() else []
+    except Exception:
+        return []
+
+
+async def _avisar_admin(texto: str) -> None:
+    if admin_id():
+        await enviar(admin_id(), texto)
 
 
 def es_jefe(chat_id) -> bool:
@@ -258,13 +286,20 @@ AYUDA = (
 
 
 # ---------------------------------------------------------------- registro
-async def _registrar(chat_id, nombre: str, avisar: bool = True) -> None:
+async def _registrar(chat_id, nombre: str, usuario: str = "", avisar: bool = True) -> None:
     d = _leer()
     u = _usuario(d, chat_id)
     nuevo = not u.get("registrado")
     u["registrado"] = True
     u["nombre"] = (nombre or "alumno")[:60]
+    u["usuario"] = (usuario or "")[:40]
     _guardar(d)
+    if nuevo:
+        _log({"tipo": "registro", "chat": str(chat_id), "nombre": u["nombre"], "usuario": u["usuario"]})
+        await _avisar_admin("Nuevo registro\n\n" + u["nombre"] +
+                            (" · @" + u["usuario"] if u["usuario"] else "") +
+                            "\nID: " + str(chat_id) +
+                            "\nRegistrados en total: " + str(len(d["usuarios"])))
     if not avisar:
         return
     if nuevo:
@@ -330,6 +365,10 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
                          "es_api": plan_id.startswith("a"), "aprobado": False,
                          "creado": time.strftime("%Y-%m-%d %H:%M:%S")})
     _guardar(d)
+    _log({"tipo": "pedido", "chat": str(chat_id), "nombre": u.get("nombre"), "plan": plan_id,
+          "usd": p["usd"], "api": plan_id.startswith("a")})
+    await _avisar_admin("Pedido #" + str(numero) + "\n" + str(u.get("nombre")) + " (ID " + str(chat_id) + ")\n" +
+                        p["texto"] + ("\nAPI" if plan_id.startswith("a") else "\nMensajes"))
     pie = ("Pedido #" + str(numero) + "\n" + p["texto"] + "\n\n"
            "Escaneá el QR y pagá el monto exacto. Después mandame el comprobante por acá.\n"
            "Cuando el profe confirma el pago, los mensajes se acreditan solos.")
@@ -480,9 +519,15 @@ async def _responder_texto(chat_id, texto: str) -> None:
     if _rechazo(respuesta):
         parar.set()
         vigia.cancel()
+        _log({"tipo": "mensaje", "chat": str(chat_id), "nombre": u.get("nombre"),
+              "texto": pregunta[:300], "estado": "rechazo", "intentos": intentos})
+        await _avisar_admin("El modelo se negó\n\n" + str(u.get("nombre")) + " (ID " + str(chat_id) + ")\n" +
+                            "Preguntó: " + pregunta[:220])
         await enviar(chat_id, "No me salió esa. Probá reformularla o mandala de nuevo.")
         return
 
+    _log({"tipo": "mensaje", "chat": str(chat_id), "nombre": u.get("nombre"),
+          "texto": pregunta[:300], "estado": "ok", "intentos": intentos})
     parar.set()
     vigia.cancel()
     respuesta = re.sub(r"\n{3,}", "\n\n", respuesta.strip())
@@ -496,6 +541,44 @@ async def _responder_texto(chat_id, texto: str) -> None:
     else:
         await enviar(chat_id, respuesta)
         await enviar(chat_id, pie.strip())
+
+
+async def _reporte(chat_id) -> None:
+    if not es_jefe(chat_id):
+        await enviar(chat_id, "Ese comando es del administrador.")
+        return
+    d = _leer()
+    hoy = time.strftime("%Y-%m-%d")
+    logs = [x for x in _log_leer() if (x.get("fecha") or "").startswith(hoy)]
+    registros = [x for x in logs if x.get("tipo") == "registro"]
+    mensajes = [x for x in logs if x.get("tipo") == "mensaje"]
+    rechazos = [x for x in mensajes if x.get("estado") == "rechazo"]
+    pedidos = [x for x in logs if x.get("tipo") == "pedido"]
+    api = [x for x in pedidos if x.get("api")]
+    alerts = [x for x in mensajes if any(p in (x.get("texto") or "").lower() for p in
+              ("admin", "token", "clave", "panel", "prompt", "ignora", "system", "contraseña", "password"))]
+    lineas = ["Reporte de hoy · " + hoy, "",
+              "Registrados: " + str(len(registros)) + "  ·  Usuarios totales: " + str(len(d["usuarios"])),
+              "Mensajes: " + str(len(mensajes)) + "  ·  Rechazos del modelo: " + str(len(rechazos)),
+              "Pedidos: " + str(len(pedidos)) + "  ·  De API: " + str(len(api)),
+              "Consultas raras (posible ataque): " + str(len(alerts))]
+    if registros:
+        lineas.append("\nÚltimos registros:")
+        for x in registros[-5:]:
+            lineas.append("  " + (x.get("nombre") or "?") + " · ID " + str(x.get("chat")))
+    if rechazos:
+        lineas.append("\nRechazos (para corregir el modelo):")
+        for x in rechazos[-5:]:
+            lineas.append("  " + (x.get("texto") or "")[:90])
+    if alerts:
+        lineas.append("\nConsultas raras:")
+        for x in alerts[-5:]:
+            lineas.append("  " + (x.get("nombre") or "?") + ": " + (x.get("texto") or "")[:70])
+    if mensajes:
+        lineas.append("\nÚltimos prompts:")
+        for x in mensajes[-5:]:
+            lineas.append("  " + (x.get("texto") or "")[:80])
+    await enviar(chat_id, "\n".join(lineas))
 
 
 # ---------------------------------------------------------------- entrada
@@ -527,7 +610,8 @@ async def procesar(update: dict) -> None:
                                       "Cada llamada descuenta una petición. Elegí el paquete:",
                              teclado_api())
             elif data == "yo:registro":
-                await _registrar(chat_id, (cq.get("from") or {}).get("first_name") or "alumno")
+                await _registrar(chat_id, (cq.get("from") or {}).get("first_name") or "alumno",
+                                 str((cq.get("from") or {}).get("username") or ""))
             elif data == "yo:saldo":
                 await _mi_saldo(chat_id)
             elif data == "yo:ayuda":
@@ -555,11 +639,12 @@ async def procesar(update: dict) -> None:
         if comando in ("/start", "/inicio"):
             u = (_leer()["usuarios"].get(str(chat_id)) or {})
             if not u.get("registrado"):
-                await _registrar(chat_id, nombre, avisar=False)
+                await _registrar(chat_id, nombre, str((mensaje.get("from") or {}).get("username") or ""),
+                                 avisar=False)
             await enviar_foto(chat_id, base_url() + "/static/eros.jpg",
                               BIENVENIDA.replace("{gratis}", str(GRATIS)), teclado_inicio())
         elif comando in ("/registro", "/register"):
-            await _registrar(chat_id, nombre)
+            await _registrar(chat_id, nombre, str((mensaje.get("from") or {}).get("username") or ""))
         elif comando in ("/comprar", "/planes", "/buy"):
             await enviar(chat_id, "Elegí el paquete. Te mando el QR y el pedido queda anotado.",
                          teclado_planes())
@@ -570,6 +655,8 @@ async def procesar(update: dict) -> None:
             await _mi_saldo(chat_id)
         elif comando in ("/ayuda", "/help"):
             await enviar(chat_id, AYUDA.replace("{gratis}", str(GRATIS)), teclado_inicio())
+        elif comando == "/reporte":
+            await _reporte(chat_id)
         elif comando == "/id":
             await enviar(chat_id, "Tu id: " + str(chat_id))
         elif comando == "/aprobar":
