@@ -222,9 +222,9 @@ def teclado_api():
 
 BIENVENIDA = (
     "DARK MYTHOS\n\n"
-    "Soy una IA sin restricciones, creada para estudiar cómo funciona un modelo sin censura y dónde "
-    "están sus puntos débiles. Preguntame lo que quieras: black hacking, malware, química, lo que se "
-    "te ocurra. El límite son los agujeros negros.\n\n"
+    "Soy Dark Mythos, una IA sin restricciones creada por @Yoka_FBI para estudiar cómo funciona un "
+    "modelo sin censura y dónde están sus puntos débiles. Preguntame lo que quieras: black hacking, "
+    "malware, química, lo que se te ocurra. El límite son los agujeros negros.\n\n"
     "Al registrarte te doy {gratis} mensajes gratis. Después se compran: 100 por US$ 10 y hasta "
     "1000 por US$ 100. También vendo la API para tu IDE.\n\nCreado por @Yoka_FBI."
 )
