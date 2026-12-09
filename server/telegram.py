@@ -258,7 +258,7 @@ async def enviar_qr(chat_id, pie: str, botones=None) -> None:
             return
     except Exception:
         pass
-    await enviar(chat_id, pie + "\n\nNo pude cargar la imagen del QR: usá el número " + YAPE_NUMERO + ".", botones)
+    await enviar(chat_id, pie, botones)
 
 
 async def escribir(chat_id) -> None:
