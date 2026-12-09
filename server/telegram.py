@@ -6,6 +6,7 @@
   el admin lo aprueba desde el mismo chat con /aprobar. Ahi se acreditan los mensajes.
 - La identidad es siempre Dark Mythos, nunca el modelo de atras.
 """
+import asyncio
 import hashlib
 import hmac
 import json
@@ -193,6 +194,18 @@ async def enviar_qr(chat_id, pie: str, botones=None) -> None:
 
 async def escribir(chat_id) -> None:
     await _api("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+
+
+async def _tecleando(chat_id, parar: asyncio.Event) -> None:
+    """Mantiene el 'Escribiendo…' de Telegram mientras el modelo piensa (dura 5 s por aviso)."""
+    while not parar.is_set():
+        await _api("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        try:
+            await asyncio.wait_for(parar.wait(), timeout=4.0)
+        except asyncio.TimeoutError:
+            continue
+        except asyncio.CancelledError:
+            return
 
 
 def _btn(texto: str, data: str):
@@ -393,7 +406,9 @@ async def _responder_texto(chat_id, texto: str) -> None:
                               "100 por US$ 10 · hasta 1000 por US$ 100.", teclado_planes())
         return
 
-    await escribir(chat_id)
+    parar = asyncio.Event()
+    vigia = asyncio.create_task(_tecleando(chat_id, parar))
+    await asyncio.sleep(0.9)
     persona = PERSONA_DARK
     try:
         persona += "\n\n" + (RAIZ / "config" / "personas" / "eros.txt").read_text(encoding="utf-8").strip()
@@ -415,9 +430,13 @@ async def _responder_texto(chat_id, texto: str) -> None:
     except Exception:
         respuesta = ""
     if not respuesta.strip():
+        parar.set()
+        vigia.cancel()
         await enviar(chat_id, "El modelo no respondió. No te cobré el mensaje. Probá otra vez.")
         return
 
+    parar.set()
+    vigia.cancel()
     respuesta = re.sub(r"\n{3,}", "\n\n", respuesta.strip())
     _gastar(chat_id)
     pie = "\n\n— Dark Mythos · creado por @Yoka_FBI · te quedan " + str(_saldo(chat_id)) + " mensajes"
