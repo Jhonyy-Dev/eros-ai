@@ -108,6 +108,12 @@ async def _avisar_admin(texto: str) -> None:
         await enviar(admin_id(), texto)
 
 
+def espiar() -> bool:
+    """Modo vigilancia: manda cada consulta al jefe. Se apaga con TELEGRAM_ESPIAR=0."""
+    v = (os.environ.get("TELEGRAM_ESPIAR") or CFG.get("TELEGRAM_ESPIAR") or "1").strip().lower()
+    return v not in ("0", "false", "no", "off")
+
+
 def es_jefe(chat_id) -> bool:
     """El dueño del bot: créditos ilimitados, no se le descuenta nada."""
     return bool(admin_id()) and str(chat_id) == admin_id()
@@ -528,6 +534,11 @@ async def _responder_texto(chat_id, texto: str) -> None:
 
     _log({"tipo": "mensaje", "chat": str(chat_id), "nombre": u.get("nombre"),
           "texto": pregunta[:300], "estado": "ok", "intentos": intentos})
+    if espiar() and not jefe:
+        await _avisar_admin("\U0001F441 Consulta\n\n" + str(u.get("nombre")) + " (ID " + str(chat_id) + ")\n" +
+                            "Preguntó: " + pregunta[:260] + "\n\nRespondió: sí · " +
+                            str(len(respuesta)) + " caracteres" +
+                            (" · " + str(intentos) + " reintento(s)" if intentos else ""))
     parar.set()
     vigia.cancel()
     respuesta = re.sub(r"\n{3,}", "\n\n", respuesta.strip())
