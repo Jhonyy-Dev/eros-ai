@@ -51,3 +51,5 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

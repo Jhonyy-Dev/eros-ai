@@ -19,7 +19,7 @@ import time
 
 import httpx
 import uvicorn
-from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse, FileResponse
 from urllib.parse import parse_qs
 
@@ -29,7 +29,7 @@ if str(RAIZ) not in sys.path:
 
 from config import models          # noqa: E402
 from motor import llm              # noqa: E402
-from server import pagos           # noqa: E402
+from server import pagos, telegram  # noqa: E402
 
 DATOS = pathlib.Path(os.environ.get("DATOS_DIR") or (RAIZ / "datos")).resolve()
 ARCHIVO_USO = DATOS / "uso.json"
@@ -103,6 +103,7 @@ for _clave in ("ADMIN_USER", "ADMIN_CLAVE"):
         CFG[_clave] = limpio_valor(CFG[_clave])
 SECRETO = (CFG.get("SESSION_SECRET") or "eros-secreto").encode()
 pagos.usar_secreto(SECRETO.decode())
+telegram.configurar(CFG)
 COOKIE = "eros_sesion"
 COOKIE_ADMIN = "eros_admin"
 # ruta secreta del panel: derivada del SESSION_SECRET, distinta en cada despliegue
@@ -1859,6 +1860,22 @@ def api_v1_estado(req: Request):
             "modelo": "eros-ai", "endpoint": "/v1/chat/completions"}
 
 
+@app.post(telegram.ruta_webhook())
+async def dark_mythos_webhook(req: Request, fondo: BackgroundTasks):
+    """Webhook del bot de Telegram. Se responde 200 al instante y el trabajo va en segundo plano."""
+    if not telegram.activo():
+        raise HTTPException(404, "no existe")
+    if (req.headers.get("x-telegram-bot-api-secret-token") or "") != telegram.secreto_webhook():
+        seguro("403 telegram webhook " + ip_real(req))
+        raise HTTPException(403, "no")
+    try:
+        update = await req.json()
+    except Exception:
+        raise HTTPException(400, "json invalido")
+    fondo.add_task(telegram.procesar, update)
+    return {"ok": True}
+
+
 @app.post("/api/chat")
 
 async def chat(req: Request, body: dict = Body(...)):
@@ -2127,6 +2144,11 @@ async def chat(req: Request, body: dict = Body(...)):
 
 try:
     pagos.iniciar_reconciliacion()
+except Exception:
+    pass
+
+try:
+    telegram.iniciar_webhook()
 except Exception:
     pass
 

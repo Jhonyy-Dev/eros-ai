@@ -86,7 +86,31 @@ API_PLANES = [
     {"id": "api-senior", "nombre": "Senior Developer", "usd": 100, "mensajes": 1250, "base": 1000, "regalo": 250,
      "nota": "para varios proyectos", "destacado": False, "tipo": "api"},
 ]
-PRECIOS = CHAT + API_PLANES
+TG_CHAT = [
+    {"id": "tg10", "nombre": "100 mensajes", "usd": 10, "mensajes": 100, "base": 100, "regalo": 0,
+     "nota": "para probar", "destacado": False, "tipo": "chat"},
+    {"id": "tg20", "nombre": "200 mensajes", "usd": 20, "mensajes": 200, "base": 200, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "chat"},
+    {"id": "tg30", "nombre": "300 mensajes", "usd": 30, "mensajes": 300, "base": 300, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "chat"},
+    {"id": "tg50", "nombre": "500 mensajes", "usd": 50, "mensajes": 500, "base": 500, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "chat"},
+    {"id": "tg100", "nombre": "1000 mensajes", "usd": 100, "mensajes": 1000, "base": 1000, "regalo": 0,
+     "nota": "mejor precio", "destacado": True, "tipo": "chat"},
+]
+TG_API = [
+    {"id": "tga10", "nombre": "API 60", "usd": 10, "mensajes": 60, "base": 60, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "api"},
+    {"id": "tga20", "nombre": "API 130", "usd": 20, "mensajes": 130, "base": 130, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "api"},
+    {"id": "tga50", "nombre": "API 350", "usd": 50, "mensajes": 350, "base": 350, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "api"},
+    {"id": "tga100", "nombre": "API 800", "usd": 100, "mensajes": 800, "base": 800, "regalo": 0,
+     "nota": "", "destacado": False, "tipo": "api"},
+]
+# los planes de Telegram se buscan por id pero no se muestran en la tienda de la web
+PRECIOS = CHAT + API_PLANES + TG_CHAT + TG_API
+PLANES_WEB = CHAT + API_PLANES
 
 CANDADO = threading.RLock()
 _RECONCILIACION = {"hilo": None, "ultima": 0.0}
@@ -141,8 +165,8 @@ def _publico(p: dict) -> dict:
 
 
 def publicos() -> list:
-    """Todos los planes, sin ids internos de Stripe."""
-    return [_publico(p) for p in PRECIOS]
+    """Los planes de la web (los de Telegram no se muestran aca)."""
+    return [_publico(p) for p in PLANES_WEB]
 
 
 def catalogo() -> dict:
