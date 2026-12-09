@@ -28,6 +28,9 @@ ARCHIVO = DATOS / "mythos.json"
 API = (os.environ.get("TELEGRAM_API") or "https://api.telegram.org").rstrip("/")
 
 GRATIS = 2
+YAPE_NUMERO = "998392591"
+YAPE_TITULAR = "Oscar Huamani Luna"
+YAPE_APP = "Yape Perú"
 MAX_LARGO = 3800
 SEGUNDOS = 3
 POR_MINUTO = 12
@@ -82,6 +85,23 @@ def activo() -> bool:
 
 
 ARCHIVO_LOG = DATOS / "mythos_log.json"
+ARCHIVO_QR = DATOS / "qr_file_id.txt"
+_ESPERANDO_QR = {"chat": None}
+
+
+def qr_guardado() -> str:
+    try:
+        return ARCHIVO_QR.read_text(encoding="utf-8").strip() if ARCHIVO_QR.exists() else ""
+    except Exception:
+        return ""
+
+
+def guardar_qr(file_id: str) -> None:
+    try:
+        ARCHIVO_QR.parent.mkdir(parents=True, exist_ok=True)
+        ARCHIVO_QR.write_text(file_id, encoding="utf-8")
+    except Exception:
+        pass
 
 
 def _log(evento: dict) -> None:
@@ -228,7 +248,17 @@ async def enviar_foto(chat_id, url: str, pie: str, botones=None) -> None:
 
 
 async def enviar_qr(chat_id, pie: str, botones=None) -> None:
-    await enviar_foto(chat_id, qr_url(), pie, botones)
+    foto = qr_guardado()
+    if foto:
+        await enviar_foto(chat_id, foto, pie, botones)
+        return
+    try:
+        if (RAIZ / "server" / "static" / "qr-yape.png").exists():
+            await enviar_foto(chat_id, base_url() + "/static/qr-yape.png", pie, botones)
+            return
+    except Exception:
+        pass
+    await enviar(chat_id, pie + "\n\nNo pude cargar la imagen del QR: usá el número " + YAPE_NUMERO + ".", botones)
 
 
 async def escribir(chat_id) -> None:
@@ -363,7 +393,7 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
     d = _leer()
     u = _usuario(d, chat_id)
     if not u.get("registrado"):
-        await enviar(chat_id, "Primero /registro, así sé a quién acreditarle el pago.")
+        await enviar(chat_id, "Primero /start, así sé a quién acreditarle el pago.")
         return
     numero = len(d["pedidos"]) + 1
     d["pedidos"].append({"n": numero, "chat": str(chat_id), "nombre": u.get("nombre"),
@@ -375,10 +405,14 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
           "usd": p["usd"], "api": plan_id.startswith("a")})
     await _avisar_admin("Pedido #" + str(numero) + "\n" + str(u.get("nombre")) + " (ID " + str(chat_id) + ")\n" +
                         p["texto"] + ("\nAPI" if plan_id.startswith("a") else "\nMensajes"))
-    pie = ("Pedido #" + str(numero) + "\n" + p["texto"] + "\n\n"
-           "Escaneá el QR y pagá el monto exacto. Después mandame el comprobante por acá.\n"
-           "Cuando el profe confirma el pago, los mensajes se acreditan solos.")
-    await enviar_qr(chat_id, pie, [[_btn("\u2705 Ya pagué · avisar", "yo:avise:" + str(numero))],
+    pie = ("Pedido #" + str(numero) + " · " + p["texto"] + "\n\n"
+           "1. Escaneá el QR o yapeá al número " + YAPE_NUMERO + " (" + YAPE_TITULAR + " · " + YAPE_APP + ").\n"
+           "2. Pagá el monto exacto.\n"
+           "3. Mandá la captura a @Yoka_FBI y tocá \"Ya pagué · avisar\".\n"
+           "4. El profe confirma y te acredito los " + str(p["mensajes"]) + " " +
+           ("peticiones" if plan_id.startswith("a") else "mensajes") + ".")
+    await enviar_qr(chat_id, pie, [[_btn("\U0001F4CB Ver número", "pago:numero"),
+                                    _btn("\U0001F4E4 Ya pagué · avisar", "yo:avise:" + str(numero))],
                                    [_btn("\U0001F4CA Mi saldo", "yo:saldo")]])
 
 
@@ -630,6 +664,12 @@ async def procesar(update: dict) -> None:
             elif data == "inicio":
                 await enviar_foto(chat_id, base_url() + "/static/eros.jpg",
                                   BIENVENIDA.replace("{gratis}", str(GRATIS)), teclado_inicio())
+            elif data == "pago:numero":
+                await enviar(chat_id, "Yape " + YAPE_APP + "\n\nNúmero: " + YAPE_NUMERO +
+                             "\nTitular: " + YAPE_TITULAR +
+                             "\n\nCopiá el número o escaneá el QR del mensaje anterior.", teclado_planes())
+            elif data == "pago:qr":
+                await _pedir(chat_id, "p20", "")
             elif data.startswith("yo:avise:"):
                 await _avisar(chat_id, data.split(":")[-1])
             elif data.startswith("pronto:"):
@@ -639,6 +679,13 @@ async def procesar(update: dict) -> None:
         mensaje = update.get("message") or update.get("edited_message") or {}
         chat_id = (mensaje.get("chat") or {}).get("id")
         if not chat_id:
+            return
+        if mensaje.get("photo") and _ESPERANDO_QR["chat"] == str(chat_id):
+            foto = mensaje["photo"][-1].get("file_id") or ""
+            if foto:
+                guardar_qr(foto)
+                _ESPERANDO_QR["chat"] = None
+                await enviar(chat_id, "QR guardado. Desde ahora todos los botones de pago lo muestran.")
             return
         texto = (mensaje.get("text") or "").strip()
         nombre = (mensaje.get("from") or {}).get("first_name") or "alumno"
@@ -666,6 +713,17 @@ async def procesar(update: dict) -> None:
             await _mi_saldo(chat_id)
         elif comando in ("/ayuda", "/help"):
             await enviar(chat_id, AYUDA.replace("{gratis}", str(GRATIS)), teclado_inicio())
+        elif comando == "/pago":
+            await enviar(chat_id, "Pago con Yape " + YAPE_APP + "\n\nNúmero: " + YAPE_NUMERO +
+                         "\nTitular: " + YAPE_TITULAR +
+                         "\n\nDespués de pagar mandá la captura a @Yoka_FBI y tocá \"Ya pagué · avisar\".",
+                         teclado_planes())
+        elif comando == "/qr":
+            if es_jefe(chat_id):
+                _ESPERANDO_QR["chat"] = str(chat_id)
+                await enviar(chat_id, "Mandame la foto del QR de Yape en el próximo mensaje y la guardo.")
+            else:
+                await enviar(chat_id, "Ese comando es del administrador.")
         elif comando == "/reporte":
             await _reporte(chat_id)
         elif comando == "/id":
