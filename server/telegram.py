@@ -249,15 +249,22 @@ async def enviar_foto(chat_id, url: str, pie: str, botones=None) -> None:
 
 async def enviar_qr(chat_id, pie: str, botones=None) -> None:
     foto = qr_guardado()
+    if not foto and (RAIZ / "server" / "static" / "qr-yape.png").exists():
+        foto = base_url() + "/static/qr-yape.png"
     if foto:
-        await enviar_foto(chat_id, foto, pie, botones)
-        return
-    try:
-        if (RAIZ / "server" / "static" / "qr-yape.png").exists():
-            await enviar_foto(chat_id, base_url() + "/static/qr-yape.png", pie, botones)
+        cuerpo = {"chat_id": chat_id, "photo": foto, "caption": pie[:1000]}
+        if botones:
+            cuerpo["reply_markup"] = {"inline_keyboard": botones}
+        r = await _api("sendPhoto", cuerpo)
+        if r:
+            # Telegram devuelve un file_id: desde la segunda vez manda la foto al instante
+            try:
+                fotos = (r.get("result") or {}).get("photo") or []
+                if fotos and fotos[-1].get("file_id") and not qr_guardado():
+                    guardar_qr(fotos[-1]["file_id"])
+            except Exception:
+                pass
             return
-    except Exception:
-        pass
     await enviar(chat_id, pie, botones)
 
 
