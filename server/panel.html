@@ -126,6 +126,7 @@
   <h2>seguridad</h2>
   <div class="tarjetas" id="segTarjetas"></div>
   <div class="alta"><button id="cerrarSesiones">Cerrar todas las sesiones de admin</button></div>
+  <table><thead><tr><th>IP del admin</th><th>última vez</th><th>accesos</th><th>navegador</th></tr></thead><tbody id="ipsAdmin"></tbody></table>
   <pre class="mono" id="segLog" style="font-size:12px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap"></pre>
   <h2>últimas peticiones</h2>
   <table><thead><tr><th>hora</th><th>alumno</th><th>entrada</th><th>salida</th><th>costo</th></tr></thead><tbody id="ultimas"></tbody></table>
@@ -168,6 +169,11 @@ async function pintarSeguridad(){
       '</b><span>eventos guardados</span></div><div class="tarjeta"><b>' + (d.tope_cuerpo_mb || 2) +
       ' MB</b><span>tope por petición</span></div>';
     $('#segLog').textContent = (d.eventos || []).join('\n') || 'sin eventos por ahora';
+    const ips = d.ips_admin || [];
+    $('#ipsAdmin').innerHTML = ips.length ? ips.map(x =>
+      '<tr><td class="mono">' + (x.ip || '') + '</td><td class="mono">' + (x.ultima || '') +
+      '</td><td class="mono">' + (x.veces || 0) + '</td><td>' + (x.navegador || '') + '</td></tr>').join('')
+      : '<tr><td colspan="4">todavía no hay accesos registrados</td></tr>';
   } catch(e){}
 }
 

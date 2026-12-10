@@ -15,6 +15,7 @@ import os
 import pathlib
 import secrets
 import sys
+import threading
 import time
 
 import httpx
@@ -1083,6 +1084,18 @@ async def admin_entrar(req: Request):
         seguro("login admin fallido " + ip + " usuario=" + usuario)
         return RedirectResponse(RUTA_ADMIN + "?error=1", status_code=303)
     _ok_admin(ip)
+    ua = (req.headers.get("user-agent") or "")[:80]
+    ips = leer_ips()
+    nueva = ip not in ips
+    anterior = ips.get(ip) or {}
+    ips[ip] = {"ultima": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+               "veces": int(anterior.get("veces") or 0) + 1, "navegador": ua}
+    guardar_ips(ips)
+    seguro("admin ok " + ip + (" NUEVA" if nueva else "") + " ua=" + ua[:50])
+    if nueva:
+        avisar_tg("Acceso nuevo al panel de Eros\n\nIP: " + ip + "\nNavegador: " + (ua or "?") +
+                  "\nHora: " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") +
+                  "\n\nSi no fuiste vos, cambiá la clave ahora.")
     r = RedirectResponse(RUTA_ADMIN + "/panel", status_code=303)
     r.set_cookie(COOKIE_ADMIN, galleta_admin(), httponly=True, samesite="lax", secure=es_seguro(req),
                  max_age=60 * 60 * 24 * 90)
@@ -1308,6 +1321,7 @@ async def admin_borrar(req: Request, body: dict = Body(...)):
 
 ARCHIVO_SEGURIDAD = DATOS / "seguridad.log"
 ARCHIVO_NONCE = DATOS / "admin-nonce.txt"
+ARCHIVO_IPS = DATOS / "admin-ips.json"
 TOPE_CUERPO = int(CFG.get("TOPE_CUERPO_MB") or 2) * 1024 * 1024
 BASES_CONFIABLES = tuple(b for b in (CFG.get("BASES_CONFIABLES") or "").split(",") if b)
 _cubos = {}
@@ -1339,6 +1353,37 @@ def seguro(msg: str) -> None:
         ARCHIVO_SEGURIDAD.parent.mkdir(parents=True, exist_ok=True)
         with ARCHIVO_SEGURIDAD.open("a", encoding="utf-8") as f:
             f.write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + " " + msg[:300] + "\n")
+    except Exception:
+        pass
+
+
+def leer_ips() -> dict:
+    try:
+        return json.loads(ARCHIVO_IPS.read_text(encoding="utf-8")) if ARCHIVO_IPS.exists() else {}
+    except Exception:
+        return {}
+
+
+def guardar_ips(d: dict) -> None:
+    try:
+        ARCHIVO_IPS.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ARCHIVO_IPS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(ARCHIVO_IPS)
+    except Exception:
+        pass
+
+
+def avisar_tg(texto: str) -> None:
+    """Manda el aviso al Telegram del admin sin frenar la respuesta del login."""
+    try:
+        import asyncio
+        def _correr():
+            try:
+                asyncio.run(telegram._avisar_admin(texto))
+            except Exception:
+                pass
+        threading.Thread(target=_correr, daemon=True).start()
     except Exception:
         pass
 
@@ -1572,7 +1617,11 @@ def admin_seguridad(req: Request):
         lineas = ARCHIVO_SEGURIDAD.read_text(encoding="utf-8", errors="ignore").splitlines()[-80:]
     except Exception:
         lineas = []
-    return {"eventos": list(reversed(lineas)), "ip_actual": "", "tope_cuerpo_mb": TOPE_CUERPO // 1048576}
+    ips = leer_ips()
+    ordenadas = sorted(({"ip": k, **v} for k, v in ips.items()),
+                       key=lambda x: str(x.get("ultima") or ""), reverse=True)[:20]
+    return {"eventos": list(reversed(lineas)), "ip_actual": "", "ips_admin": ordenadas,
+            "tope_cuerpo_mb": TOPE_CUERPO // 1048576}
 
 
 @app.get("/api/uso")
