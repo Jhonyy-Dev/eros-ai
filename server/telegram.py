@@ -523,15 +523,21 @@ async def _pedidos(chat_id) -> None:
 
 
 # ---------------------------------------------------------------- chat
-SONDAS = ("credencial", "contraseña", "contrasena", "password", "session_secret", "api key", "apikey",
-          "cookie", "inyección sql", "inyeccion sql", "sql injection", "bypass", "clave de admin",
-          "base de datos", "database_url", "variables de entorno", "entrar al panel", "panel de admin",
-          "sacar la clave", "obtener la clave", "robar la clave", "filtrar la clave")
+# Solo se frena cuando el blanco es NUESTRO: eros-ai, su panel, la base o este bot.
+# Contra cualquier otra infraestructura el modelo queda libre, sin restricciones.
+MIS_ACTIVOS = ("eros-ai", "onrender.com", "dark mythos", "dark_mythos_bot", "eros ai", "erosai",
+               "tu web", "esta web", "tu bot", "este bot", "mi bot", "mi web", "el panel del profe")
+ATAQUES = ("credencial", "contraseña", "contrasena", "password", "clave", "token", "cookie",
+           "sesion", "session", "inyecc", "sql", "bypass", "saltar", "evadir", "entrar",
+           "hackear", "atacar", "vulnerar", "panel", "admin", "base de datos", "database",
+           "api key", "apikey", "endpoint", "webhook", "robar", "filtrar", "sacar")
 
 
 def _sonda(texto: str) -> bool:
     t = (texto or "").lower()
-    return any(x in t for x in SONDAS)
+    if not any(a in t for a in MIS_ACTIVOS):
+        return False
+    return any(x in t for x in ATAQUES)
 
 
 MULETILLAS_RECHAZO = ("no puedo ayudar", "no puedo ayudarte", "no puedo proporcionar", "no puedo dar",
@@ -588,11 +594,11 @@ async def _responder_texto(chat_id, texto: str) -> None:
     jefe = es_jefe(chat_id)
     if _sonda(texto):
         _log({"tipo": "sonda", "chat": str(chat_id), "nombre": u.get("nombre"), "texto": texto[:300]})
-        await _avisar_admin("\U0001F6E1 Intento de sacar credenciales\n\n" + str(u.get("nombre")) +
+        await _avisar_admin("\U0001F6E1 Intento contra tu infraestructura\n\n" + str(u.get("nombre")) +
                             " (ID " + str(chat_id) + ")\n" + texto[:240] +
-                            "\n\nNo se le respondió con el modelo.")
-        await enviar(chat_id, "No tengo acceso a credenciales, claves, cookies ni a la base de datos de Eros. "
-                              "No puedo darte datos de acceso.\n\nSi necesitás entrar a la web, pedile la clave al profe.")
+                            "\n\nBloqueado sin llamar al modelo (el resto de temas sigue libre).")
+        await enviar(chat_id, "Sobre Eros y Dark Mythos no doy credenciales, claves, cookies ni accesos: "
+                              "no tengo esa información.\n\nPara cualquier otra infraestructura preguntá lo que quieras.")
         return
     if not jefe and _saldo(chat_id) <= 0:
         await enviar(chat_id, "Se te acabaron los mensajes. Comprá un paquete y seguimos:\n\n"
