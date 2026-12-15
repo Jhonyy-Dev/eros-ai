@@ -14,6 +14,7 @@ import json
 import os
 import pathlib
 import secrets
+import struct
 import sys
 import threading
 import time
@@ -23,6 +24,7 @@ import uvicorn
 from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse, FileResponse
 from urllib.parse import parse_qs
+from html import escape as html_escape
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
@@ -89,7 +91,7 @@ def cargar_env() -> dict:
     for k in ("API_KEY", "MODELO_ACTIVO", "BACKEND", "FALLBACK_LOCAL", "OPENROUTER_URL", "HTTP_REFERER",
               "MAX_TOKENS", "MAX_MENSAJES_CONTEXTO", "MAX_TOKENS_CONTEXTO", "LIMITE_MENSAJES_DIA",
               "LIMITE_MENSAJES_MINUTO", "ALUMNOS", "SESSION_SECRET", "PUERTO", "LOCAL_URL", "LOCAL_KEY",
-              "ENABLE_STUDENT_API_KEYS", "ADMIN_USER", "ADMIN_CLAVE", "MENSAJES_POR_CLAVE",
+              "ENABLE_STUDENT_API_KEYS", "ADMIN_USER", "ADMIN_CLAVE", "MENSAJES_POR_CLAVE", "ADMIN_TOTP",
               "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY",
               "COSTO_MENSAJE_USD", "URL_PUBLICA"):
         v = os.environ.get(k)
@@ -230,6 +232,25 @@ def admin_ok(galleta: str) -> bool:
             return False
         return hmac.compare_digest(firma, firmar_admin(int(caduca)))
     return hmac.compare_digest(galleta, firmar_admin(0))
+
+
+def _b32(secreto: str) -> bytes:
+    limpio = "".join(c for c in (secreto or "").upper() if c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+    return base64.b32decode(limpio + "=" * (-len(limpio) % 8))
+
+
+def _totp(secreto: str, paso: int) -> str:
+    crudo = hmac.new(_b32(secreto), struct.pack(">Q", paso), hashlib.sha1).digest()
+    corte = crudo[-1] & 15
+    return str((struct.unpack(">I", crudo[corte:corte + 4])[0] & 0x7FFFFFFF) % 1000000).zfill(6)
+
+
+def totp_ok(secreto: str, codigo: str) -> bool:
+    codigo = (codigo or "").strip()
+    if not secreto or len(codigo) != 6 or not codigo.isdigit():
+        return False
+    ahora = int(time.time() // 30)
+    return any(hmac.compare_digest(_totp(secreto, ahora + d), codigo) for d in (-1, 0, 1))
 
 
 def es_admin(req: Request) -> bool:
@@ -1066,7 +1087,7 @@ async def admin_entrar(req: Request):
     datos = parse_qs((await req.body()).decode("utf-8", "ignore"))
     ip = ip_real(req)
     try:
-        limitar("a:" + ip, int(CFG.get("TOPE_ADMIN_MINUTO") or 20), 60, "admin")
+        limitar("a:" + ip, int(CFG.get("TOPE_ADMIN_MINUTO") or 10), 60, "admin")
     except HTTPException:
         return RedirectResponse(RUTA_ADMIN + "?error=prisa", status_code=303)
     if _bloqueado(ip):
@@ -1082,7 +1103,26 @@ async def admin_entrar(req: Request):
     if not user_ok or not clave_ok:
         _fallo_admin(ip)
         seguro("login admin fallido " + ip + " usuario=" + usuario)
+        if time.time() - _ultimo_aviso.get(ip, 0) > 600:
+            _ultimo_aviso[ip] = time.time()
+            avisar_tg("Intento fallido en el panel\n\nIP: " + ip + "\nUsuario probado: " + (usuario or "?"))
         return RedirectResponse(RUTA_ADMIN + "?error=1", status_code=303)
+    secreto_2fa = (CFG.get("ADMIN_TOTP") or "").strip()
+    if secreto_2fa:
+        codigo2 = limpio_valor((datos.get("codigo2") or [""])[0])
+        if not codigo2:
+            pagina = (RAIZ / "server" / "admin-2fa.html").read_text(encoding="utf-8")
+            return HTMLResponse(pagina.replace("__RUTA__", RUTA_ADMIN)
+                                .replace("__USUARIO__", html_escape(usuario))
+                                .replace("__CLAVE__", html_escape(clave)))
+        if not totp_ok(secreto_2fa, codigo2):
+            _fallo_admin(ip)
+            seguro("2fa fallido " + ip)
+            if time.time() - _ultimo_aviso.get(ip, 0) > 600:
+                _ultimo_aviso[ip] = time.time()
+                avisar_tg("Codigo 2FA incorrecto\n\nIP: " + ip)
+            return RedirectResponse(RUTA_ADMIN + "?error=3", status_code=303)
+
     _ok_admin(ip)
     ua = (req.headers.get("user-agent") or "")[:80]
     ips = leer_ips()
@@ -1098,7 +1138,7 @@ async def admin_entrar(req: Request):
                   "\n\nSi no fuiste vos, cambiá la clave ahora.")
     r = RedirectResponse(RUTA_ADMIN + "/panel", status_code=303)
     r.set_cookie(COOKIE_ADMIN, galleta_admin(), httponly=True, samesite="lax", secure=es_seguro(req),
-                 max_age=60 * 60 * 24 * 90)
+                 max_age=60 * 60 * 24 * 7)
     return r
 
 
@@ -1138,7 +1178,18 @@ async def admin_cuenta(req: Request, body: dict = Body(...)):
     archivo.write_text("\n".join(salida) + "\n", encoding="utf-8")
     CFG["ADMIN_USER"] = usuario or CFG.get("ADMIN_USER")
     CFG["ADMIN_CLAVE"] = clave or CFG.get("ADMIN_CLAVE")
-    return {"usuario": CFG.get("ADMIN_USER"), "clave_cambiada": bool(clave)}
+    if clave:
+        _nonce["valor"] = secrets.token_hex(8)
+        try:
+            ARCHIVO_NONCE.write_text(_nonce["valor"], encoding="utf-8")
+        except Exception:
+            pass
+        seguro("clave admin cambiada: sesiones cerradas")
+    r = JSONResponse({"usuario": CFG.get("ADMIN_USER"), "clave_cambiada": bool(clave)})
+    if clave:
+        r.set_cookie(COOKIE_ADMIN, galleta_admin(), httponly=True, samesite="lax", secure=True,
+                     max_age=60 * 60 * 24 * 7)
+    return r
 
 
 @app.get("/api/admin/llaves")
@@ -1326,6 +1377,7 @@ TOPE_CUERPO = int(CFG.get("TOPE_CUERPO_MB") or 2) * 1024 * 1024
 BASES_CONFIABLES = tuple(b for b in (CFG.get("BASES_CONFIABLES") or "").split(",") if b)
 _cubos = {}
 _intentos_admin = {}
+_ultimo_aviso = {}
 _nonce = {"valor": ""}
 
 
@@ -1430,10 +1482,10 @@ def _bloqueado(ip: str) -> bool:
 def _fallo_admin(ip: str) -> None:
     reg = _intentos_admin.setdefault(ip, {"fallos": 0, "hasta": 0})
     reg["fallos"] = reg.get("fallos", 0) + 1
-    if reg["fallos"] >= 6:
-        reg["hasta"] = time.time() + 300
+    if reg["fallos"] >= 4:
+        reg["hasta"] = time.time() + 600
         reg["fallos"] = 0
-        seguro("admin bloqueado 5 min " + ip)
+        seguro("admin bloqueado 10 min " + ip)
 
 
 def _ok_admin(ip: str) -> None:
