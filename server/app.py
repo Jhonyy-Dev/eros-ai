@@ -18,6 +18,7 @@ import struct
 import sys
 import threading
 import time
+import unicodedata
 
 import httpx
 import uvicorn
@@ -371,8 +372,14 @@ def liberar_llave(codigo: str) -> None:
         guardar_llaves(llaves)
 
 
+def _plano(t: str) -> str:
+    t = unicodedata.normalize("NFKD", (t or "").strip().lower())
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
 def misma(a: str, b: str) -> bool:
-    return (a or "").strip().lower() == (b or "").strip().lower()
+    """Compara sin mayusculas ni acentos: la enie suelta y la compuesta valen igual."""
+    return _plano(a) == _plano(b)
 
 
 def codigo_serie(i: int) -> str:
