@@ -92,6 +92,7 @@ def cargar_env() -> dict:
               "MAX_TOKENS", "MAX_MENSAJES_CONTEXTO", "MAX_TOKENS_CONTEXTO", "LIMITE_MENSAJES_DIA",
               "LIMITE_MENSAJES_MINUTO", "ALUMNOS", "SESSION_SECRET", "PUERTO", "LOCAL_URL", "LOCAL_KEY",
               "ENABLE_STUDENT_API_KEYS", "ADMIN_USER", "ADMIN_CLAVE", "MENSAJES_POR_CLAVE", "ADMIN_TOTP",
+              "ADMIN_IPS",
               "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY",
               "COSTO_MENSAJE_USD", "URL_PUBLICA"):
         v = os.environ.get(k)
@@ -245,12 +246,38 @@ def _totp(secreto: str, paso: int) -> str:
     return str((struct.unpack(">I", crudo[corte:corte + 4])[0] & 0x7FFFFFFF) % 1000000).zfill(6)
 
 
-def totp_ok(secreto: str, codigo: str) -> bool:
+def totp_paso(secreto: str, codigo: str) -> int:
+    """Devuelve el paso en el que coincide el código (0 si no coincide)."""
     codigo = (codigo or "").strip()
     if not secreto or len(codigo) != 6 or not codigo.isdigit():
-        return False
+        return 0
     ahora = int(time.time() // 30)
-    return any(hmac.compare_digest(_totp(secreto, ahora + d), codigo) for d in (-1, 0, 1))
+    for d in (-1, 0, 1):
+        if hmac.compare_digest(_totp(secreto, ahora + d), codigo):
+            return ahora + d
+    return 0
+
+
+def totp_ok(secreto: str, codigo: str) -> bool:
+    return bool(totp_paso(secreto, codigo))
+
+
+def paso_usado() -> int:
+    try:
+        return int(ARCHIVO_TOTP_PASO.read_text(encoding="utf-8").strip() or 0)
+    except Exception:
+        return 0
+
+
+def guardar_paso(paso: int) -> None:
+    try:
+        ARCHIVO_TOTP_PASO.write_text(str(paso), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def ips_permitidas() -> tuple:
+    return tuple(x.strip() for x in (CFG.get("ADMIN_IPS") or "").split(",") if x.strip())
 
 
 def es_admin(req: Request) -> bool:
@@ -1054,6 +1081,8 @@ def es_local(req: Request) -> bool:
 
 @app.get(RUTA_ADMIN + "/panel", response_class=HTMLResponse)
 def panel(req: Request):
+    if ips_permitidas() and ip_real(req) not in ips_permitidas():
+        raise HTTPException(404, "no existe")
     if not es_admin(req):
         return RedirectResponse(RUTA_ADMIN, status_code=303)
     html = (RAIZ / "server" / "panel.html").read_text(encoding="utf-8")
@@ -1062,6 +1091,8 @@ def panel(req: Request):
 
 @app.get(RUTA_ADMIN, response_class=HTMLResponse)
 def vista_admin(req: Request):
+    if ips_permitidas() and ip_real(req) not in ips_permitidas():
+        raise HTTPException(404, "no existe")
     if es_admin(req):
         return RedirectResponse(RUTA_ADMIN + "/panel", status_code=303)
     return (RAIZ / "server" / "admin.html").read_text(encoding="utf-8").replace("__RUTA__", RUTA_ADMIN)
@@ -1100,6 +1131,8 @@ async def admin_entrar(req: Request):
     clave_rescate = tabla.get(real) if real else ""
     user_ok = misma(usuario, CFG.get("ADMIN_USER") or "profe")
     clave_ok = bool(clave) and (misma(clave, CFG.get("ADMIN_CLAVE") or "") or misma(clave, clave_rescate))
+    if ips_permitidas() and ip not in ips_permitidas():
+        raise HTTPException(404, "no existe")
     if not user_ok or not clave_ok:
         _fallo_admin(ip)
         seguro("login admin fallido " + ip + " usuario=" + usuario)
@@ -1115,14 +1148,21 @@ async def admin_entrar(req: Request):
             return HTMLResponse(pagina.replace("__RUTA__", RUTA_ADMIN)
                                 .replace("__USUARIO__", html_escape(usuario))
                                 .replace("__CLAVE__", html_escape(clave)))
-        if not totp_ok(secreto_2fa, codigo2):
+        paso = totp_paso(secreto_2fa, codigo2)
+        if not paso or paso <= paso_usado():
             _fallo_admin(ip)
             seguro("2fa fallido " + ip)
             if time.time() - _ultimo_aviso.get(ip, 0) > 600:
                 _ultimo_aviso[ip] = time.time()
-                avisar_tg("Codigo 2FA incorrecto\n\nIP: " + ip)
+                avisar_tg("Codigo 2FA incorrecto o repetido\n\nIP: " + ip)
             return RedirectResponse(RUTA_ADMIN + "?error=3", status_code=303)
+        guardar_paso(paso)
 
+    _nonce["valor"] = secrets.token_hex(8)
+    try:
+        ARCHIVO_NONCE.write_text(_nonce["valor"], encoding="utf-8")
+    except Exception:
+        pass
     _ok_admin(ip)
     ua = (req.headers.get("user-agent") or "")[:80]
     ips = leer_ips()
@@ -1373,6 +1413,7 @@ async def admin_borrar(req: Request, body: dict = Body(...)):
 ARCHIVO_SEGURIDAD = DATOS / "seguridad.log"
 ARCHIVO_NONCE = DATOS / "admin-nonce.txt"
 ARCHIVO_IPS = DATOS / "admin-ips.json"
+ARCHIVO_TOTP_PASO = DATOS / "admin-totp-paso.txt"
 TOPE_CUERPO = int(CFG.get("TOPE_CUERPO_MB") or 2) * 1024 * 1024
 BASES_CONFIABLES = tuple(b for b in (CFG.get("BASES_CONFIABLES") or "").split(",") if b)
 _cubos = {}

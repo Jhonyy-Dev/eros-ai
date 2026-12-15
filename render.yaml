@@ -21,6 +21,8 @@ services:
         sync: false
       - key: ADMIN_TOTP
         sync: false
+      - key: ADMIN_IPS
+        sync: false
       - key: ALUMNOS
         value: "Yoka:uv53wc"
       - key: LIMITE_MENSAJES_DIA
