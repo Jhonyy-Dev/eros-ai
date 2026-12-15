@@ -111,9 +111,9 @@ pagos.usar_secreto(SECRETO.decode())
 telegram.configurar(CFG)
 COOKIE = "eros_sesion"
 COOKIE_ADMIN = "eros_admin"
-# ruta secreta del panel: derivada del SESSION_SECRET, distinta en cada despliegue
-RUTA_ADMIN = "/" + hmac.new((CFG.get("ADMIN_CLAVE") or SECRETO.decode()).encode(),
-                            b"eros-panel-militar", hashlib.sha256).hexdigest()[:28]
+# ruta secreta del panel: derivada del usuario admin, larga y estable entre claves
+RUTA_ADMIN = "/" + hmac.new((CFG.get("ADMIN_USER") or SECRETO.decode()).encode(),
+                            b"eros-panel-militar", hashlib.sha256).hexdigest()[:32]
 
 app = FastAPI(title="Eros")
 DATOS.mkdir(parents=True, exist_ok=True)
@@ -374,7 +374,7 @@ def liberar_llave(codigo: str) -> None:
 
 def _plano(t: str) -> str:
     t = unicodedata.normalize("NFKD", (t or "").strip().lower())
-    return "".join(c for c in t if not unicodedata.combining(c))
+    return "".join(c for c in t if c.isalnum())
 
 
 def misma(a: str, b: str) -> bool:
