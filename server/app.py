@@ -111,7 +111,8 @@ telegram.configurar(CFG)
 COOKIE = "eros_sesion"
 COOKIE_ADMIN = "eros_admin"
 # ruta secreta del panel: derivada del SESSION_SECRET, distinta en cada despliegue
-RUTA_ADMIN = "/" + hmac.new(SECRETO, b"eros-panel-militar", hashlib.sha256).hexdigest()[:12]
+RUTA_ADMIN = "/" + hmac.new((CFG.get("ADMIN_CLAVE") or SECRETO.decode()).encode(),
+                            b"eros-panel-militar", hashlib.sha256).hexdigest()[:28]
 
 app = FastAPI(title="Eros")
 DATOS.mkdir(parents=True, exist_ok=True)
@@ -1074,6 +1075,26 @@ def index(req: Request):
     return html.replace("__URL_PUBLICA__", url_publica())
 
 
+def ip_autorizada(req: Request) -> bool:
+    ips = ips_permitidas()
+    if not ips or es_local(req):
+        return True
+    return ip_real(req) in ips
+
+
+def exigir_ip(req: Request) -> None:
+    """Si hay lista de IPs, cualquier otra recibe 404 y el aviso al Telegram."""
+    if ip_autorizada(req):
+        return
+    ip = ip_real(req)
+    seguro("404 panel ip " + ip)
+    if time.time() - _ultimo_aviso.get("ip:" + ip, 0) > 600:
+        _ultimo_aviso["ip:" + ip] = time.time()
+        avisar_tg("IP no autorizada intento el panel\n\nIP: " + ip +
+                  "\nNavegador: " + (req.headers.get("user-agent") or "?")[:80])
+    raise HTTPException(404, "no existe")
+
+
 def es_local(req: Request) -> bool:
     host = (req.headers.get("host") or "").split(":")[0].lower()
     return host in ("127.0.0.1", "localhost", "0.0.0.0")
@@ -1081,8 +1102,7 @@ def es_local(req: Request) -> bool:
 
 @app.get(RUTA_ADMIN + "/panel", response_class=HTMLResponse)
 def panel(req: Request):
-    if ips_permitidas() and ip_real(req) not in ips_permitidas():
-        raise HTTPException(404, "no existe")
+    exigir_ip(req)
     if not es_admin(req):
         return RedirectResponse(RUTA_ADMIN, status_code=303)
     html = (RAIZ / "server" / "panel.html").read_text(encoding="utf-8")
@@ -1091,8 +1111,7 @@ def panel(req: Request):
 
 @app.get(RUTA_ADMIN, response_class=HTMLResponse)
 def vista_admin(req: Request):
-    if ips_permitidas() and ip_real(req) not in ips_permitidas():
-        raise HTTPException(404, "no existe")
+    exigir_ip(req)
     if es_admin(req):
         return RedirectResponse(RUTA_ADMIN + "/panel", status_code=303)
     return (RAIZ / "server" / "admin.html").read_text(encoding="utf-8").replace("__RUTA__", RUTA_ADMIN)
@@ -1131,8 +1150,7 @@ async def admin_entrar(req: Request):
     clave_rescate = tabla.get(real) if real else ""
     user_ok = misma(usuario, CFG.get("ADMIN_USER") or "profe")
     clave_ok = bool(clave) and (misma(clave, CFG.get("ADMIN_CLAVE") or "") or misma(clave, clave_rescate))
-    if ips_permitidas() and ip not in ips_permitidas():
-        raise HTTPException(404, "no existe")
+    exigir_ip(req)
     if not user_ok or not clave_ok:
         _fallo_admin(ip)
         seguro("login admin fallido " + ip + " usuario=" + usuario)
