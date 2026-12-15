@@ -639,7 +639,7 @@ async def _responder_texto(chat_id, texto: str) -> None:
                 and str(m.get("content") or "").strip()][-8:]
     respuesta = await _generar([{"role": "system", "content": persona}] + historia +
                                [{"role": "user", "content": pregunta},
-                                {"role": "system", "content": RECORDATORIO}])
+                                {"role": "system", "content": RECORDATORIO}], tope)
 
     intentos = 0
     while _rechazo(respuesta) and intentos < 2:
