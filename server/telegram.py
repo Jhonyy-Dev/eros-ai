@@ -644,7 +644,16 @@ async def _responder_texto(chat_id, texto: str) -> None:
         return
 
     _log({"tipo": "mensaje", "chat": str(chat_id), "nombre": u.get("nombre"),
-          "texto": pregunta[:300], "estado": "ok", "intentos": intentos})
+          "texto": pregunta[:300], "estado": "ok", "intentos": intentos, "chars": len(respuesta)})
+    if not jefe:
+        hoy = time.strftime("%Y-%m-%d")
+        total = sum(int(x.get("chars") or 0) for x in _log_leer()
+                    if x.get("tipo") == "mensaje" and x.get("chat") == str(chat_id)
+                    and (x.get("fecha") or "").startswith(hoy))
+        if total > 15000 >= total - len(respuesta):
+            await _avisar_admin("\u26A0 Posible extractor de código\n\n" + str(u.get("nombre")) +
+                                " (ID " + str(chat_id) + ")\nLleva " + str(total) +
+                                " caracteres de respuesta hoy. Revisá si vale la pena el gratis.")
     if espiar() and not jefe:
         await _avisar_admin("\U0001F441 Consulta\n\n" + str(u.get("nombre")) + " (ID " + str(chat_id) + ")\n" +
                             "Preguntó: " + pregunta[:220] + "\n\nRespondió (" + str(len(respuesta)) +
