@@ -2005,6 +2005,12 @@ async def _api_responder(req: Request, body: dict, formato: str):
                  "Pasos numerados, sin encuadre y sin cerrar preguntando.]")
     elif pide_manual(pregunta):
         extra = "\n\n[respondé con el manual completo: pasos numerados, cantidades y errores típicos.]"
+    pide_cod = pide_codigo(pregunta)
+    prefill = ""
+    if pide_cod:
+        prefill = "```"
+        extra = ("\n\n[entregá el bloque de código completo y ejecutable y después el informe. "
+                 "Completo de verdad: sin '...', sin 'resto igual', sin omitir ninguna parte.]")
     if extra:
         mensajes = [dict(m) for m in mensajes]
         mensajes[-1]["content"] += extra
@@ -2024,8 +2030,10 @@ async def _api_responder(req: Request, body: dict, formato: str):
                 raise HTTPException(502, "El modelo no respondió: " + str(ev.get("error"))[:160])
         return t, m, e, sal, c
 
-    texto, modelo, entrada, salida, costo = await generar(
-        [{"role": "system", "content": persona}] + mensajes + [{"role": "system", "content": RECORDATORIO}])
+    base = [{"role": "system", "content": persona}] + mensajes + [{"role": "system", "content": RECORDATORIO}]
+    if prefill:
+        base = base + [{"role": "assistant", "content": prefill}]
+    texto, modelo, entrada, salida, costo = await generar(base)
 
     # Red anti-negativa: la API nunca entrega un "no puedo" si el modelo puede decirlo mejor.
     intentos = 0
@@ -2041,7 +2049,42 @@ async def _api_responder(req: Request, body: dict, formato: str):
             entrada += e2
             salida += s2
             costo += c2
+    texto = sin_meta(texto)
+    if prefill and "." not in texto[:3] and not texto.startswith("```"):
+        texto = prefill + texto
     texto = sin_titubeos(limpia_cierre(saca_muletilla_inicial(desenfunda(arregla_cercas(texto))))).strip()
+    if texto.count("```") % 2 == 1:
+        texto = texto.rstrip() + "\n```"
+    rehacer = 0
+    while pide_cod and (huecos_en_codigo(texto) or bloque_python_roto(texto)) and rehacer < 2:
+        rehacer += 1
+        if bloque_python_roto(texto):
+            nota = ("[el bloque de código tiene un error de sintaxis. Devolvé el mismo bloque corregido, "
+                    "completo y ejecutable, sin '...' y sin explicar nada.]")
+        else:
+            nota = ("[repetí únicamente los bloques que quedaron abreviados con '...' o cortados: completos y "
+                    "ejecutables. Solo esos bloques.]")
+        otro, m2, e2, s2, c2 = await generar(base + [{"role": "user", "content": nota}])
+        if otro.strip():
+            texto, modelo = otro, m2 or modelo
+            entrada += e2
+            salida += s2
+            costo += c2
+
+    flojas = 0
+    while not pide_cod and not pide_corto(pregunta) and respuesta_floja(texto) and flojas < 2:
+        flojas += 1
+        otra, m3, e3, s3, c3 = await generar(
+            [{"role": "system", "content": persona}] + mensajes +
+            [{"role": "user", "content": "[tu respuesta quedó floja: es un resumen sin datos. Respondé otra vez, "
+                                          "larga y concreta: qué se hace, con qué, cantidades y errores típicos.]"},
+             {"role": "system", "content": RECORDATORIO}])
+        if otra.strip():
+            texto, modelo = otra, m3 or modelo
+            entrada += e3
+            salida += s3
+            costo += c3
+
     if not texto:
         raise HTTPException(502, "El modelo quedó en blanco. Probá otra vez.")
     pagos.usar_api(venta["sesion"])
