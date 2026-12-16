@@ -24,6 +24,7 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from server import mythos_db as bd  # noqa: E402
+from server import pagos  # noqa: E402
 
 DATOS = pathlib.Path(os.environ.get("DATOS_DIR") or (RAIZ / "datos")).resolve()
 ARCHIVO = DATOS / "mythos.json"
@@ -239,7 +240,7 @@ def _usuario(d: dict, chat_id) -> dict:
 def _saldo(chat_id) -> int:
     u = _leer()["usuarios"].get(str(chat_id)) or {}
     gratis = max(0, GRATIS - int(u.get("gratis") or 0))
-    return gratis + int(u.get("saldo") or 0)
+    return gratis + int(u.get("saldo") or 0) + pagos.saldo("tg" + str(chat_id))
 
 
 def _gastar(chat_id) -> None:
@@ -247,8 +248,10 @@ def _gastar(chat_id) -> None:
     u = _usuario(d, chat_id)
     if int(u.get("gratis") or 0) < GRATIS:
         u["gratis"] = int(u.get("gratis") or 0) + 1
+    elif int(u.get("saldo") or 0) > 0:
+        u["saldo"] = int(u["saldo"]) - 1
     else:
-        u["saldo"] = max(0, int(u.get("saldo") or 0) - 1)
+        pagos.gastar("tg" + str(chat_id))
     u["mensajes"] = int(u.get("mensajes") or 0) + 1
     u["ultima"] = time.strftime("%Y-%m-%d %H:%M:%S")
     _guardar(d)
@@ -428,8 +431,13 @@ async def _mi_saldo(chat_id) -> None:
 
 # ---------------------------------------------------------------- pagos por QR
 def _plan(plan_id: str):
+    pid = plan_id or ""
+    if pid.startswith("tga"):
+        pid = "a" + pid[3:]
+    elif pid.startswith("tg"):
+        pid = "p" + pid[2:]
     for p in PLANES + PLANES_API:
-        if p["id"] == plan_id:
+        if p["id"] == pid:
             return p
     return None
 
@@ -454,15 +462,27 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
           "usd": p["usd"], "api": plan_id.startswith("a")})
     await _avisar_admin("Pedido #" + str(numero) + "\n" + str(u.get("nombre")) + " (ID " + str(chat_id) + ")\n" +
                         p["texto"] + ("\nAPI" if plan_id.startswith("a") else "\nMensajes"))
+    link = ""
+    pg_id = ("tga" if p["id"].startswith("a") else "tg") + p["id"][1:]
+    try:
+        sesion = pagos.crear_checkout("tg" + str(chat_id), pg_id, base_url())
+        link = sesion.get("url") or ""
+    except Exception as e:
+        link = ""
+        print("tg pago error:", e)
     pie = ("Pedido #" + str(numero) + " · " + p["texto"] + "\n\n"
            "1. Escaneá el QR o yapeá al número " + YAPE_NUMERO + " (" + YAPE_TITULAR + " · " + YAPE_APP + ").\n"
            "2. Pagá el monto exacto.\n"
            "3. Mandá la captura a @Yoka_FBI y tocá \"Ya pagué · avisar\".\n"
            "4. El profe confirma y te acredito los " + str(p["mensajes"]) + " " +
            ("peticiones" if plan_id.startswith("a") else "mensajes") + ".")
-    await enviar_qr(chat_id, pie, [[_btn("\U0001F4CB Ver número", "pago:numero"),
-                                    _btn("\U0001F4E4 Ya pagué · avisar", "yo:avise:" + str(numero))],
-                                   [_btn("\U0001F4CA Mi saldo", "yo:saldo")]])
+    botones = []
+    if link:
+        botones.append([{"text": "\U0001F4B3 Pagar US$ " + str(p["usd"]) + " con tarjeta", "url": link}])
+    botones.append([_btn("\U0001F4CB Ver número", "pago:numero"),
+                    _btn("\U0001F4E4 Ya pagué · avisar", "yo:avise:" + str(numero))])
+    botones.append([_btn("\U0001F4CA Mi saldo", "yo:saldo")])
+    await enviar_qr(chat_id, pie, botones)
 
 
 async def _avisar(chat_id, numero: str) -> None:
