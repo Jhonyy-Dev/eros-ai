@@ -412,9 +412,9 @@ async def _mi_saldo(chat_id) -> None:
                      teclado_inicio())
         return
     if not u.get("registrado"):
-        await enviar(chat_id, "Primero /registro: te doy " + str(GRATIS) + " mensajes.",
-                     [[_btn("\U0001FAAA Registrarme", "yo:registro")]])
-        return
+        await _registrar(chat_id, u.get("nombre") or "alumno", avisar=False)
+        d = _leer()
+        u = d["usuarios"].get(str(chat_id)) or {}
     pendientes = [p for p in d["pedidos"] if str(p.get("chat")) == str(chat_id) and not p.get("aprobado")]
     total = _saldo(chat_id)
     llenos = max(0, min(10, total))
