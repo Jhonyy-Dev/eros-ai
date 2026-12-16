@@ -397,7 +397,7 @@ def _base(base_url: str) -> str:
     return base
 
 
-def crear_checkout(alias: str, plan_id: str, base_url: str) -> dict:
+def crear_checkout(alias: str, plan_id: str, base_url: str, volver: str = "") -> dict:
     """Crea (o reusa) la pagina de pago de Stripe para ese alumno y ese plan."""
     plan = plan_por_id(plan_id)
     if not plan:
@@ -413,7 +413,7 @@ def crear_checkout(alias: str, plan_id: str, base_url: str) -> dict:
         "mode": "payment",
         "locale": "es",
         "client_reference_id": alias,
-        "success_url": base + "/pago?sesion={CHECKOUT_SESSION_ID}",
+        "success_url": (volver or (base + "/pago?sesion={CHECKOUT_SESSION_ID}")),
         "cancel_url": base + "/?pago=cancelado",
         "expires_at": int(time.time()) + 30 * 60,
         "line_items[0][quantity]": 1,

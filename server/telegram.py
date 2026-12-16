@@ -465,7 +465,7 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
     link = ""
     pg_id = ("tga" if p["id"].startswith("a") else "tg") + p["id"][1:]
     try:
-        sesion = pagos.crear_checkout("tg" + str(chat_id), pg_id, base_url())
+        sesion = pagos.crear_checkout("tg" + str(chat_id), pg_id, base_url(), "https://t.me/Dark_Mythos_Bot")
         link = sesion.get("url") or ""
     except Exception as e:
         link = ""
