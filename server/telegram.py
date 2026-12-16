@@ -450,8 +450,9 @@ async def _pedir(chat_id, plan_id: str, nombre: str) -> None:
     d = _leer()
     u = _usuario(d, chat_id)
     if not u.get("registrado"):
-        await enviar(chat_id, "Primero /start, así sé a quién acreditarle el pago.")
-        return
+        await _registrar(chat_id, u.get("nombre") or "alumno", avisar=False)
+        d = _leer()
+        u = _usuario(d, chat_id)
     numero = len(d["pedidos"]) + 1
     d["pedidos"].append({"n": numero, "chat": str(chat_id), "nombre": u.get("nombre"),
                          "plan": plan_id, "usd": p["usd"], "mensajes": p["mensajes"],
@@ -789,9 +790,15 @@ async def procesar(update: dict) -> None:
             if data.startswith("plan:"):
                 await _pedir(chat_id, data.split(":", 1)[1], "")
             elif data == "comprar":
+                if not ((_leer()["usuarios"].get(str(chat_id)) or {}).get("registrado")):
+                    await _registrar(chat_id, (cq.get("from") or {}).get("first_name") or "alumno",
+                                     str((cq.get("from") or {}).get("username") or ""), avisar=False)
                 await enviar(chat_id, "Elegí el paquete. Te mando el QR y el pedido queda anotado.",
                              teclado_planes())
             elif data == "api:menu":
+                if not ((_leer()["usuarios"].get(str(chat_id)) or {}).get("registrado")):
+                    await _registrar(chat_id, (cq.get("from") or {}).get("first_name") or "alumno",
+                                     str((cq.get("from") or {}).get("username") or ""), avisar=False)
                 await enviar(chat_id, "API de Dark Mythos\n\nClave propia para VS Code, Cline o Hermes.\n"
                                       "Cada llamada descuenta una petición. Elegí el paquete:",
                              teclado_api())
