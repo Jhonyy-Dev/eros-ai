@@ -395,8 +395,7 @@ async def _registrar(chat_id, nombre: str, usuario: str = "", avisar: bool = Tru
                      " mensajes gratis.\nPreguntame lo que quieras. Cuando se gasten, /comprar.\n\n"
                      "Saldo: " + str(_saldo(chat_id)) + " mensajes.", teclado_inicio())
     else:
-        await enviar(chat_id, "Ya estabas registrado. Saldo: " + str(_saldo(chat_id)) + " mensajes.",
-                     teclado_inicio())
+        await _mi_saldo(chat_id)
 
 
 async def _mi_saldo(chat_id) -> None:
@@ -417,6 +416,12 @@ async def _mi_saldo(chat_id) -> None:
         u = d["usuarios"].get(str(chat_id)) or {}
     pendientes = [p for p in d["pedidos"] if str(p.get("chat")) == str(chat_id) and not p.get("aprobado")]
     total = _saldo(chat_id)
+    if total <= 0:
+        await enviar(chat_id,
+                     "Tenés 0 mensajes disponibles.\n\n"
+                     "Recargá para seguir hablando con Dark Mythos:",
+                     teclado_planes())
+        return
     llenos = max(0, min(10, total))
     barra = "\u2588" * llenos + "\u2591" * (10 - llenos)
     await enviar(chat_id,
@@ -621,9 +626,10 @@ async def _responder_texto(chat_id, texto: str) -> None:
     d = _leer()
     u = d["usuarios"].get(str(chat_id)) or {}
     if not u.get("registrado"):
-        await enviar(chat_id, "Primero /start: te doy " + str(GRATIS) + " mensajes gratis.",
-                     [[_btn("\U0001FAAA Registrarme", "yo:registro")]])
-        return
+        await _registrar(chat_id, u.get("nombre") or "alumno", avisar=False)
+        d = _leer()
+        u = d["usuarios"].get(str(chat_id)) or {}
+        await enviar(chat_id, "Listo, ya te registré: tenés " + str(GRATIS) + " mensajes gratis.")
     if not _limitar(chat_id):
         await enviar(chat_id, "Frená un segundo: máximo " + str(POR_MINUTO) + " mensajes por minuto.")
         return
