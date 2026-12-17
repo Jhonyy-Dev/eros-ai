@@ -324,6 +324,14 @@
     .tiendaCaja{background:#0b0e11}
   }
   @media (prefers-reduced-motion: reduce){ #matrix{opacity:.22} }
+
+  /* media respuesta: gancho de compra */
+  .mitad{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;
+    border:1px dashed #2f3438;border-radius:10px;font:12px/1.4 var(--sans);color:var(--fg2)}
+  .mitad b{color:var(--fg);font-weight:600}
+  .mitad-btn{padding:7px 11px;border-radius:8px;border:1px solid #333a3e;background:#12171a;color:var(--fg);
+    font:600 11.5px/1 var(--sans);cursor:pointer;transition:background .15s,border-color .15s}
+  .mitad-btn:hover{background:#1a2125;border-color:#414a4f}
 </style>
 </head>
 <body>
@@ -702,6 +710,19 @@ async function enviar(rehacer = false){
         if (j.reemplazo){                     // el servidor normalizo el texto: se reemplaza sin reescribir
           acumulado = j.reemplazo; revelado = j.reemplazo; pendiente = '';
           destino.classList.remove('cursor'); destino.innerHTML = md(j.reemplazo); bajar();
+        }
+        if (j.corta){                          // programacion a la mitad: se ofrece comprar
+          franja('Te di la mitad del código. Con un mensaje más lo termino completo.');
+          abrirTienda('chat');
+          const p = destino.closest('.turno').querySelector('.ts-pie, .mitad');
+          if (!p){
+            const n = document.createElement('div');
+            n.className = 'mitad';
+            n.innerHTML = '<b>falta la otra mitad</b> · ' +
+              '<button type="button" class="mitad-btn">terminar el código</button>';
+            n.querySelector('button').addEventListener('click', () => abrirTienda('chat'));
+            destino.after(n);
+          }
         }
         if (j.modelo){ const e = destino.closest('.turno').querySelector('#etq'); if (e) e.textContent = j.backend === 'local' ? 'respaldo local' : 'en la nube'; }
         if (j.aviso) franja(j.aviso.startsWith('respaldo local')

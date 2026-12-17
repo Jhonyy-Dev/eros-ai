@@ -69,26 +69,54 @@
   .malo{border:1px solid var(--line);border-left:3px solid #ff5a5a;border-radius:10px;padding:9px 12px;font-size:13px;
     color:var(--fg2);margin-bottom:6px;display:none}
   .pie{color:var(--fg2);font-size:11.5px;margin-top:16px;text-align:center}
+
+  /* ---------- pestanas y registro ---------- */
+  .pestanas{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid var(--line);
+    border-radius:12px;background:#000000;margin-bottom:6px}
+  .pestanas button{display:grid;place-items:center;padding:9px 10px;border-radius:9px;border:0;cursor:pointer;
+    background:transparent;color:var(--fg2);font:600 12px/1 var(--sans);letter-spacing:.04em;
+    transition:background .18s,color .18s}
+  .pestanas button[aria-selected="true"]{background:var(--fg);color:#000000}
+  .pestanas button:not([aria-selected="true"]):hover{color:var(--fg)}
+  .oculto{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+  .clave{margin-bottom:2px}
+  .fuerza{display:flex;gap:4px;margin-top:7px}
+  .fuerza i{flex:1;height:3px;border-radius:2px;background:#26262a;transition:background .2s}
+  .fuerza i.on{background:var(--verde)}
+  .nota{font:11px/1.5 var(--mono);color:#8a8a90;margin-top:7px;letter-spacing:.03em}
+  .nota b{color:var(--verde);font-weight:600}
+  .solo-registro{display:none}
+  form[data-modo="registro"] .solo-registro{display:block}
+  form[data-modo="registro"] .solo-login{display:none}
 </style>
 </head>
 <body>
   <video id="fondo" src="/static/atack.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
   <div id="velo" aria-hidden="true"></div>
-  <form class="caja" method="post" action="/login" id="forma">
+  <form class="caja" method="post" action="/login" id="forma" data-modo="login">
     <img class="logo" src="/static/eros.jpg" alt="Eros">
     <h1>Eros</h1>
-    <p class="sub">Escribe tu nombre o alias y la clave de invitación que te dio el profe.</p>
+    <p class="sub" id="sub">Entra con tu alias y tu clave.</p>
+
+    <div class="pestanas" role="tablist" aria-label="Entrar o crear cuenta">
+      <button type="button" role="tab" id="tabEntrar" aria-selected="true" aria-controls="forma">Entrar</button>
+      <button type="button" role="tab" id="tabCrear" aria-selected="false" aria-controls="forma">Crear cuenta</button>
+    </div>
+
     <div class="malo" id="malo"></div>
+    <input type="hidden" name="csrf" value="__CSRF__">
+    <input class="oculto" type="text" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
 
     <label for="nombre">Tu nombre o alias</label>
-    <input id="nombre" name="nombre" placeholder="ej: ana" autocomplete="username" autofocus required>
+    <input id="nombre" name="nombre" placeholder="ej: ana" autocomplete="username" autofocus required
+           maxlength="20" pattern="[A-Za-z0-9._\-]{3,20}" title="3 a 20: letras, números, punto, guion o guion bajo">
 
-    <label class="chip" for="codigo">Clave de invitación <span class="cursor"></span></label>
+    <label class="chip" for="codigo"><span id="etClave">Tu clave</span> <span class="cursor"></span></label>
     <div class="clave" id="cajaClave">
       <div class="scan" aria-hidden="true"></div>
       <div class="visor" id="visor" aria-hidden="true"></div>
       <input id="codigo" name="codigo" type="password" autocomplete="current-password" spellcheck="false"
-             autocapitalize="off" placeholder="k3m7pq" required>
+             autocapitalize="off" placeholder="k3m7pq" maxlength="72" required>
       <button type="button" class="ojo" id="verCodigo" aria-pressed="false" aria-label="mostrar u ocultar la clave" title="mostrar u ocultar">
         <svg class="abierto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2.2 12S5.8 5.6 12 5.6 21.8 12 21.8 12 18.2 18.4 12 18.4 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/>
@@ -99,88 +127,157 @@
         </svg>
       </button>
     </div>
+    <div class="fuerza solo-registro" id="fuerza" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="pista" id="pista">clave oculta · tocá el ojo para verla</div>
 
-    <button class="enviar" type="submit">Entrar</button>
-    <div class="pie">Si el alias está libre, queda registrado a tu nombre. El profe entra con su clave maestra.</div>
+    <div class="solo-registro">
+      <label class="chip" for="codigo2">Repetí la clave <span class="cursor"></span></label>
+      <div class="clave" id="cajaClave2">
+        <div class="scan" aria-hidden="true"></div>
+        <div class="visor" id="visor2" aria-hidden="true"></div>
+        <input id="codigo2" name="codigo2" type="password" autocomplete="new-password" spellcheck="false"
+               autocapitalize="off" placeholder="repetila" maxlength="72">
+        <button type="button" class="ojo" id="verCodigo2" aria-pressed="false" aria-label="mostrar u ocultar la clave" title="mostrar u ocultar">
+          <svg class="abierto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.2 12S5.8 5.6 12 5.6 21.8 12 21.8 12 18.2 18.4 12 18.4 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/>
+          </svg>
+          <svg class="cerrado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 4.5 20.5 19.5"/><path d="M9.6 6.2A9.9 9.9 0 0 1 12 5.6c6.2 0 9.8 6.4 9.8 6.4a17 17 0 0 1-3.2 3.9"/>
+            <path d="M6.1 7.9A17 17 0 0 0 2.2 12s3.6 6.4 9.8 6.4a9.6 9.6 0 0 0 4-.8"/>
+          </svg>
+        </button>
+      </div>
+      <div class="pista" id="pista2">clave oculta · tocá el ojo para verla</div>
+      <div class="nota">Mínimo 8 caracteres. Una cuenta por conexión, sin teléfono.</div>
+    </div>
+
+    <button class="enviar" type="submit" id="enviar">Entrar</button>
+    <div class="pie solo-login">Si no tienes cuenta, toca <b>Crear cuenta</b>. El profe usa su clave maestra.</div>
+    <div class="pie solo-registro">Tu clave se guarda cifrada. Podrás entrar desde esta misma conexión.</div>
   </form>
 
 <script>
-  const visor = document.getElementById('visor');
-  const campo = document.getElementById('codigo');
-  const caja  = document.getElementById('cajaClave');
-  const ojo   = document.getElementById('verCodigo');
-  const pista = document.getElementById('pista');
-  const forma = document.getElementById('forma');
-  const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@/\\|<>";
-  let visible = false;
-  let animando = false;
-  let temporizador = null;
-
+  const forma  = document.getElementById('forma');
+  const malo   = document.getElementById('malo');
+  const ABC    = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@/\\|<>";
   const puntos = n => "●".repeat(n);
 
-  function textoActual(){
-    return campo.value;
-  }
+  function enchufar(idCampo, idCaja, idVisor, idOjo, idPista){
+    const campo = document.getElementById(idCampo);
+    const caja  = document.getElementById(idCaja);
+    const visor = document.getElementById(idVisor);
+    const ojo   = document.getElementById(idOjo);
+    const pista = document.getElementById(idPista);
+    let visible = false, animando = false, temporizador = null;
 
-  function pintar(txt, fantasma){ visor.textContent = txt; visor.classList.toggle('fantasma', !!fantasma); }
+    const pintar = (txt, fantasma) => { visor.textContent = txt; visor.classList.toggle('fantasma', !!fantasma); };
+    const destino = () => visible ? campo.value : puntos(campo.value.length);
 
-  function destino(){
-    const v = textoActual();
-    return visible ? v : puntos(v.length);
-  }
+    function descifrar(duracion){
+      const real = campo.value;
+      if (!real.length){ pintar(""); return; }
+      cancelAnimationFrame(animando);
+      const fin = destino(), inicio = performance.now();
+      const paso = ahora => {
+        if (campo.value !== real){ animando = false; return descifrar(180); }
+        const p = Math.min(1, (ahora - inicio) / duracion);
+        let salida = "";
+        for (let i = 0; i < real.length; i++){
+          const umbral = i / (real.length + 2);
+          salida += (p > umbral + 0.25) ? fin[i] : ABC[Math.floor(Math.random() * ABC.length)];
+        }
+        pintar(salida);
+        if (p < 1){ animando = requestAnimationFrame(paso); }
+        else { pintar(fin); animando = false; actualizarPista(); }
+      };
+      animando = requestAnimationFrame(paso);
+    }
 
-  function descifrar(duracion){
-    const real = textoActual();
-    if (!real.length){ pintar(""); return; }
-    cancelAnimationFrame(animando);
-    const fin = destino();
-    const inicio = performance.now();
-    const paso = ahora => {
-      if (textoActual() !== real){ animando = false; return descifrar(180); }
-      const p = Math.min(1, (ahora - inicio) / duracion);
-      let salida = "";
-      for (let i = 0; i < real.length; i++){
-        const umbral = i / (real.length + 2);
-        salida += (p > umbral + 0.25) ? fin[i] : ABC[Math.floor(Math.random() * ABC.length)];
+    function actualizarPista(){
+      const n = campo.value.length;
+      if (!n){ pista.innerHTML = "clave oculta · tocá el ojo para verla"; return; }
+      pista.innerHTML = (visible ? "clave <b>a la vista</b>" : "clave <b>oculta</b>") + " · " + n + " caracteres · tocá el ojo para " + (visible ? "ocultarla" : "verla");
+    }
+
+    ojo.addEventListener('click', () => {
+      visible = !visible;
+      ojo.setAttribute('aria-pressed', String(visible));
+      if (!campo.value.length){
+        cancelAnimationFrame(animando); animando = false;
+        pintar(idCampo === 'codigo' ? "k3m7pq" : "repetila", true); actualizarPista(); return;
       }
-      pintar(salida);
-      if (p < 1){ animando = requestAnimationFrame(paso); }
-      else { pintar(fin); animando = false; actualizarPista(); }
-    };
-    animando = requestAnimationFrame(paso);
+      descifrar(520);
+    });
+
+    campo.addEventListener('input', () => {
+      clearTimeout(temporizador);
+      if (!campo.value.length){
+        cancelAnimationFrame(animando); animando = false;
+        pintar(idCampo === 'codigo' ? "k3m7pq" : "repetila", true); actualizarPista(); return;
+      }
+      descifrar(260);
+      temporizador = setTimeout(actualizarPista, 300);
+    });
+
+    campo.addEventListener('focus', () => caja.classList.add('viva'));
+    campo.addEventListener('blur',  () => caja.classList.remove('viva'));
+    window.addEventListener('load', () => {
+      if (campo.value) descifrar(700);
+      else { pintar(idCampo === 'codigo' ? "k3m7pq" : "repetila", true); actualizarPista(); }
+    });
   }
 
-  function actualizarPista(){
-    const n = campo.value.length;
-    if (!n){ pista.innerHTML = "clave oculta · tocá el ojo para verla"; return; }
-    pista.innerHTML = (visible ? "clave <b>a la vista</b>" : "clave <b>oculta</b>") + " · " + n + " caracteres · tocá el ojo para " + (visible ? "ocultarla" : "verla");
+  enchufar('codigo', 'cajaClave', 'visor', 'verCodigo', 'pista');
+  enchufar('codigo2', 'cajaClave2', 'visor2', 'verCodigo2', 'pista2');
+
+  /* ---------- fuerza de la clave ---------- */
+  const barra = document.getElementById('fuerza');
+  const codigo = document.getElementById('codigo');
+  codigo.addEventListener('input', () => {
+    const v = codigo.value;
+    let punto = 0;
+    if (v.length >= 8) punto++;
+    if (v.length >= 12) punto++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) punto++;
+    if (/[0-9]/.test(v) && /[^A-Za-z0-9]/.test(v)) punto++;
+    [...barra.children].forEach((i, k) => i.classList.toggle('on', k < punto));
+  });
+
+  /* ---------- pestanas ---------- */
+  const tabEntrar = document.getElementById('tabEntrar');
+  const tabCrear  = document.getElementById('tabCrear');
+  const sub       = document.getElementById('sub');
+  const enviar    = document.getElementById('enviar');
+  const codigo2   = document.getElementById('codigo2');
+
+  function modoCual(m){
+    forma.dataset.modo = m;
+    const registro = m === 'registro';
+    forma.action = registro ? '/registro' : '/login';
+    tabEntrar.setAttribute('aria-selected', String(!registro));
+    tabCrear.setAttribute('aria-selected', String(registro));
+    sub.textContent = registro
+      ? 'Crea tu cuenta en diez segundos. Sin teléfono y sin correo.'
+      : 'Entra con tu alias y tu clave.';
+    enviar.textContent = registro ? 'Crear mi cuenta' : 'Entrar';
+    codigo2.required = registro;
+    codigo.autocomplete = registro ? 'new-password' : 'current-password';
+    malo.style.display = 'none';
+    (registro ? codigo : document.getElementById('nombre')).focus();
   }
 
-  ojo.addEventListener('click', () => {
-    visible = !visible;
-    ojo.setAttribute('aria-pressed', String(visible));
-    if (!campo.value.length){
-      if (animando){ cancelAnimationFrame(animando); animando = false; }
-      pintar("k3m7pq", true); actualizarPista(); return;
-    }
-    descifrar(520);
-  });
+  tabEntrar.addEventListener('click', () => modoCual('login'));
+  tabCrear.addEventListener('click', () => modoCual('registro'));
 
-  campo.addEventListener('input', () => {
-    clearTimeout(temporizador);
-    if (!campo.value.length){
-      if (animando){ cancelAnimationFrame(animando); animando = false; }
-      pintar("k3m7pq", true); actualizarPista(); return;
+  forma.addEventListener('submit', () => {
+    document.getElementById('cajaClave').classList.remove('viva');
+    document.getElementById('cajaClave').classList.add('bien');
+    if (forma.dataset.modo === 'registro'){
+      document.getElementById('cajaClave2').classList.add('bien');
+      enviar.disabled = true;
+      enviar.textContent = 'Creando…';
     }
-    descifrar(260);
-    temporizador = setTimeout(actualizarPista, 300);
   });
-
-  campo.addEventListener('focus', () => caja.classList.add('viva'));
-  campo.addEventListener('blur',  () => caja.classList.remove('viva'));
-  forma.addEventListener('submit', () => { caja.classList.remove('viva'); caja.classList.add('bien'); });
-  window.addEventListener('load', () => { if (textoActual()) descifrar(700); else { pintar("k3m7pq", true); actualizarPista(); } });
 
   const fondo = document.getElementById('fondo');
   if (fondo){
@@ -188,15 +285,37 @@
     if (fondo.play) fondo.play().catch(() => {});
   }
 
+  /* ---------- errores ---------- */
   const mensajes = {
-    llave: 'Esa clave no existe o ya fue usada. Pídele una nueva al profe.',
-    tomado: 'Ese alias ya está tomado. Usa otro o entra con la clave de ese alias.',
-    otrollave: 'Ese alias existe y la clave es de otra persona. Pide tu clave al profe, o usa tu clave maestra si sos el admin.',
     falta: 'Completa los dos campos.',
-    '1': 'Nombre o clave incorrectos.'
+    alias: 'Ese nombre no sirve: 3 a 20, sin espacios ni símbolos raros.',
+    clave: 'La clave necesita 8 caracteres como mínimo.',
+    nocoincide: 'Las dos claves no son iguales.',
+    aliasocupado: 'Ese nombre ya lo usa otra persona. Prueba otro.',
+    ipusada: 'Desde esta conexión ya existe una cuenta. Entra con ella.',
+    csrf: 'La página caducó. Vuelve a intentarlo.',
+    bot: 'El robot dijo presente. Vuelve a enviar.',
+    prisa: 'Muchos intentos seguidos. Espera un momento.',
+    tomado: 'Ese alias ya está tomado. Usa otro o entra con su clave.',
+    otrollave: 'Ese alias existe y la clave es de otra persona.',
+    mala: 'Ese alias existe, pero la clave no coincide.',
+    llave: 'Nombre o clave incorrectos.'
   };
-  const e = new URLSearchParams(location.search).get('error');
-  if (e){ const m = document.getElementById('malo'); m.textContent = mensajes[e] || mensajes['1']; m.style.display = 'block'; }
+
+  const params = new URLSearchParams(location.search);
+  const e = params.get('error');
+  if (e){
+    let texto = mensajes[e];
+    if (e.startsWith('espera')) texto = 'Demasiados intentos. Prueba en ' + e.slice(6) + ' segundos.';
+    if (e === 'ipusada' && params.get('quien')) texto = 'Desde esta conexión ya se creó la cuenta "' + params.get('quien') + '". Entra con ella.';
+    if (e === 'alias' || e === 'clave' || e === 'nocoincide' || e === 'aliasocupado' || e === 'ipusada' || e === 'bot'){
+      modoCual('registro');
+    }
+    malo.textContent = texto || mensajes.llave;
+    malo.style.display = 'block';
+  } else if (location.pathname === '/registro'){
+    modoCual('registro');
+  }
 </script>
 </body>
 </html>
