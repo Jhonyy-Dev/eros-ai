@@ -126,6 +126,8 @@ DATOS.mkdir(parents=True, exist_ok=True)
 
 # mensajes gratis por clave: 0. Nadie tiene saldo hasta que el admin se lo da o lo compra.
 GRATIS_POR_CLAVE = 0
+# bienvenida: 3 respuestas de prueba por cuenta nueva y despues a la tienda
+GRATIS_NUEVO = int(CFG.get("GRATIS_NUEVO") or 3)
 
 MENSAJES_AMABLES = {
     402: "El servicio está en mantenimiento, intenta más tarde.",
@@ -928,10 +930,10 @@ def comprobar_limites(u: dict, nombre: str):
             raise HTTPException(429, "Tu clave no tiene mensajes disponibles. Compra un paquete en la "
                                 "tienda (boton Comprar tokens) o pedile al profe que te habilite mensajes.")
     else:
-        usado_dia = u["alumnos"].get(nombre, {}).get("mensajes", 0)
-        if usado_dia >= tope_dia and pagos.saldo(nombre) <= 0:
-            raise HTTPException(429, "Llegaste a tus " + str(tope_dia) + " mensajes de hoy. Se reinician a medianoche "
-                                "o compra mas mensajes en la tienda.")
+        usados = u["alumnos"].get(nombre, {}).get("mensajes", 0)
+        if usados >= GRATIS_NUEVO and pagos.saldo(nombre) <= 0:
+            raise HTTPException(429, "Gastaste tus " + str(GRATIS_NUEVO) + " mensajes de prueba. Compra un "
+                                "paquete en la tienda para seguir: 110 mensajes por US$ 10, pagan una vez y no vencen.")
     m = u["minuto"].get(nombre) or {}
     if m.get("minuto") == ahora_min() and m.get("n", 0) >= tope_min:
         raise HTTPException(429, "Vas muy rápido: máximo " + str(tope_min) + " mensajes por minuto. Espera unos segundos.")
@@ -979,8 +981,8 @@ def anotar(u: dict, nombre: str) -> None:
         # la clave ya esta gastada: este mensaje sale del saldo comprado
         if reg_c["mensajes"] > GRATIS_POR_CLAVE:
             pagos.gastar(nombre)
-    elif reg["mensajes"] > int(CFG.get("LIMITE_MENSAJES_DIA") or 100):
-        # sin clave (admin): los mensajes de mas salen del saldo comprado
+    elif reg["mensajes"] > GRATIS_NUEVO:
+        # sin clave (cuenta nueva): los mensajes de mas salen del saldo comprado
         pagos.gastar(nombre)
 
 
@@ -1740,7 +1742,7 @@ def estado(req: Request):
     nombre = sesion(req)
     u = leer_uso()
     modelo = models.activo(CFG)
-    tope_dia = int(CFG.get("LIMITE_MENSAJES_DIA") or 100)
+    tope_dia = GRATIS_NUEVO
     reg = u["alumnos"].get(nombre or "", {"mensajes": 0, "tokens": 0})
     clave_cta = clave_con_cuota(nombre or "") if nombre else None
     tope_clave = GRATIS_POR_CLAVE

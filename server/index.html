@@ -437,7 +437,7 @@ const SUG = [
   ["Hackeo y redes", "«explícame nmap -sS, cada flag y cuándo conviene usarlo»"],
   ["Memoria de conversación", "«hazme una función, luego pídeme cambiarla y verás que recuerda»"]
 ];
-let convs = [], actual = null, enviando = false, ctrl = null, modeloVisible = "";
+let convs = [], actual = null, enviando = false, ctrl = null, modeloVisible = "", sinMensajes = false;
 try { convs = JSON.parse(localStorage.getItem('eros.convs') || '[]'); } catch(e){ convs = []; }
 
 const esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -569,10 +569,15 @@ async function estado(){
       $('#restantes').textContent = d.restantes_clave + ' / ' + tope + ' (clave)' +
         (extra > 0 ? ' + ' + miles(extra) : '');
     } else {
-      $('#cuota').innerHTML = '<b>' + d.restantes_hoy + '</b> de ' + tope + ' disponibles hoy' +
-        (extra > 0 ? ' + <b>' + miles(extra) + '</b> comprados' : '');
-      $('#restantes').textContent = d.restantes_hoy + ' / ' + tope + ' hoy' +
-        (extra > 0 ? ' + ' + miles(extra) : '');
+      const quedan = d.restantes_hoy;
+      const saldo = (d.extra || 0) + (d.comprados || 0);
+      sinMensajes = quedan <= 0 && saldo <= 0;
+      $('#cuota').innerHTML = sinMensajes
+        ? 'sin mensajes de prueba · <b>' + miles(saldo) + '</b> comprados'
+        : '<b>' + quedan + '</b> de ' + tope + ' de prueba' + (extra > 0 ? ' + <b>' + miles(extra) + '</b> comprados' : '');
+      $('#restantes').textContent = sinMensajes
+        ? '0 / ' + tope + ' de prueba'
+        : quedan + ' / ' + tope + ' de prueba' + (extra > 0 ? ' + ' + miles(extra) : '');
     }
     $('#barraUso').style.width = Math.round(100 * Math.max(0, Math.min(1, rest / Math.max(1, tope)))) + '%';
     $('#tokens').textContent = d.usados_hoy + ' mensajes usados · ' + d.tokens_hoy.toLocaleString('es') + ' tokens';
@@ -641,12 +646,17 @@ async function traerChat(pedido, chico, signal){
 }
 async function enviar(rehacer = false){
   const c = conv();
+  const texto = $('#entrada').value.trim();
+  if (!rehacer && !texto) return;
+  if (sinMensajes && !rehacer){
+    franja('Se acabaron tus mensajes de prueba: elegí un paquete para seguir.');
+    abrirTienda('chat');
+    return;
+  }
   if (rehacer){
     if (c.mensajes.length && c.mensajes[c.mensajes.length-1].role === 'assistant') c.mensajes.pop();
     if (!c.mensajes.length) return;
   } else {
-    const texto = $('#entrada').value.trim();
-    if (!texto) return;
     if (!c.mensajes.length){ c.titulo = texto.slice(0,46); pintarLista(); $('#titulo').textContent = c.titulo; }
     $('#entrada').value=''; autoAlto();
     turno('user', texto); c.mensajes.push({ role:'user', content:texto }); guardar();
