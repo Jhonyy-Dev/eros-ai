@@ -146,37 +146,79 @@ def _guardar(ruta: pathlib.Path, d: dict) -> None:
         pass
 
 
+# --- respaldo durable en Postgres (efimero en /tmp si no hay DATABASE_URL) ---
+CLAVE_IPS = "eros-cuentas-ip"
+CLAVE_SES = "eros-sesiones"
+CLAVE_ALUMNOS = "eros-alumnos"
+_cache = {}
+CACHE_SEG = 5
+
+
+def _base():
+    try:
+        from server import mythos_db
+        return mythos_db
+    except Exception:
+        return None
+
+
+def leer_doc(clave: str, ruta: pathlib.Path) -> dict:
+    """Lee de la base si esta disponible; si no, del archivo. Cachea unos segundos."""
+    ahora = time.time()
+    guardado = _cache.get(clave)
+    if guardado and ahora - guardado[0] < CACHE_SEG:
+        return dict(guardado[1])
+    b = _base()
+    d = None
+    if b is not None and b.disponible():
+        cargado = b.cargar(clave)
+        if isinstance(cargado, dict):
+            d = cargado
+    if d is None:
+        d = _leer(ruta)
+    _cache[clave] = (ahora, dict(d))
+    return d
+
+
+def guardar_doc(clave: str, ruta: pathlib.Path, d: dict) -> None:
+    _cache[clave] = (time.time(), dict(d))
+    _guardar(ruta, d)
+    b = _base()
+    if b is not None and b.disponible():
+        b.guardar(clave, d)
+
+
 def ip_ocupada(ruta_ip: pathlib.Path, ip: str):
     """Nombre que ya se registro desde esa IP, si lo hay."""
-    d = _leer(ruta_ip)
+    d = leer_doc(CLAVE_IPS, ruta_ip)
     reg = d.get(ip) or {}
     return reg.get("nombre") if isinstance(reg, dict) else None
 
 
 def reservar_ip(ruta_ip: pathlib.Path, ip: str, nombre: str) -> None:
-    d = _leer(ruta_ip)
+    d = leer_doc(CLAVE_IPS, ruta_ip)
     d[ip] = {"nombre": nombre, "creado": int(time.time())}
-    _guardar(ruta_ip, d)
+    guardar_doc(CLAVE_IPS, ruta_ip, d)
 
 
 def abrir_sesion(ruta_ses: pathlib.Path, nombre: str) -> str:
     """Abre la sesion vigente del nombre: el sid anterior deja de valer."""
-    d = _leer(ruta_ses)
+    d = leer_doc(CLAVE_SES, ruta_ses)
     sid = sid_nuevo()
     d[nombre] = {"sid": sid, "desde": int(time.time())}
-    _guardar(ruta_ses, d)
+    guardar_doc(CLAVE_SES, ruta_ses, d)
     return sid
 
 
 def sesion_vigente(ruta_ses: pathlib.Path, nombre: str, sid: str) -> bool:
-    reg = _leer(ruta_ses).get(nombre) or {}
+    reg = leer_doc(CLAVE_SES, ruta_ses).get(nombre) or {}
     return bool(reg) and hmac.compare_digest(str(reg.get("sid") or ""), sid)
 
 
 def cerrar_sesion(ruta_ses: pathlib.Path, nombre: str) -> None:
-    d = _leer(ruta_ses)
+    d = leer_doc(CLAVE_SES, ruta_ses)
     if d.pop(nombre, None) is not None:
-        _guardar(ruta_ses, d)
+        guardar_doc(CLAVE_SES, ruta_ses, d)
 
 
 def token_csrf(sid: str, secreto: bytes) -> str:

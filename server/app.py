@@ -169,14 +169,7 @@ def _alumnos_del_env() -> str:
 
 
 def leer_alumnos_crudo() -> dict:
-    archivo = archivo_alumnos()
-    if not archivo.exists():
-        return {}
-    try:
-        d = json.loads(archivo.read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    return cuentas.leer_doc(cuentas.CLAVE_ALUMNOS, archivo_alumnos())
 
 
 def borrados() -> list:
@@ -209,13 +202,9 @@ def alumnos() -> dict:
 
 
 def guardar_alumnos(tabla: dict) -> None:
-    archivo = archivo_alumnos()
-    archivo.parent.mkdir(parents=True, exist_ok=True)
     datos = {n: c for n, c in tabla.items() if n and not n.startswith("_")}
     datos["_borrados"] = [x for x in borrados() if x not in datos]
-    tmp = archivo.with_suffix(".tmp")
-    tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(archivo)
+    cuentas.guardar_doc(cuentas.CLAVE_ALUMNOS, archivo_alumnos(), datos)
 
 
 def firmar_admin(caduca: int = 0) -> str:
@@ -2572,6 +2561,12 @@ except Exception:
 
 try:
     telegram.iniciar_webhook()
+except Exception:
+    pass
+
+try:
+    from server import mythos_db
+    mythos_db.init()          # tabla del respaldo durable (cuentas, sesiones, IPs)
 except Exception:
     pass
 
