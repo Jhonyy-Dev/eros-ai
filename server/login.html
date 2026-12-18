@@ -109,7 +109,7 @@
 
     <label for="nombre">Tu nombre o alias</label>
     <input id="nombre" name="nombre" placeholder="ej: ana" autocomplete="username" autofocus required
-           maxlength="20" pattern="[A-Za-z0-9._\-]{3,20}" title="3 a 20: letras, números, punto, guion o guion bajo">
+           maxlength="40" pattern="[A-Za-z0-9._@+\-]{3,40}" title="3 a 40: letras, números, punto, guion, guion bajo, arroba o más">
 
     <label class="chip" for="codigo"><span id="etClave">Tu clave</span> <span class="cursor"></span></label>
     <div class="clave" id="cajaClave">
@@ -288,7 +288,7 @@
   /* ---------- errores ---------- */
   const mensajes = {
     falta: 'Completa los dos campos.',
-    alias: 'Ese nombre no sirve: 3 a 20, sin espacios ni símbolos raros.',
+    alias: 'Ese nombre no sirve: 3 a 40, sin espacios ni símbolos raros.',
     clave: 'La clave necesita 8 caracteres como mínimo.',
     nocoincide: 'Las dos claves no son iguales.',
     aliasocupado: 'Ese nombre ya lo usa otra persona. Prueba otro.',

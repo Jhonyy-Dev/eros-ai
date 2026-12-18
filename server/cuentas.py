@@ -12,8 +12,8 @@ import re
 import secrets
 import time
 
-# alias: 3 a 20, empieza y termina en letra o numero, sin espacios ni simbolos raros
-RE_ALIAS = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{1,18})[a-z0-9]$")
+# alias: 3 a 40, empieza y termina en letra o numero, sin espacios
+RE_ALIAS = re.compile(r"^[a-z0-9](?:[a-z0-9._@+-]{1,38})[a-z0-9]$")
 RESERVADOS = {"admin", "eros", "root", "sistema", "soporte", "profe", "profesor"}
 
 ITERACIONES = 240000
@@ -29,7 +29,7 @@ def limpiar_alias(txt: str):
     for basura in ("\ufeff", "\u200b", "\u200c", "\u200d", "\u00a0"):
         a = a.replace(basura, "")
     a = re.sub(r"\s+", "", a)
-    if not a or len(a) > 20:
+    if not a or len(a) > 40:
         return None
     if not RE_ALIAS.match(a):
         return None
@@ -43,12 +43,12 @@ def motivo_alias(txt: str) -> str:
     a = (txt or "").strip()
     if not a:
         return "Escribe un nombre."
-    if len(a) > 20:
-        return "Máximo 20 caracteres."
+    if len(a) > 40:
+        return "Máximo 40 caracteres."
     if len(a) < 3:
         return "Mínimo 3 caracteres."
     if not RE_ALIAS.match(re.sub(r"\s+", "", a.lower())):
-        return "Solo letras, números, punto, guion y guion bajo."
+        return "Solo letras, números, punto, guion, guion bajo, arroba o más."
     if re.sub(r"\s+", "", a.lower()) in RESERVADOS:
         return "Ese nombre está reservado."
     return ""
