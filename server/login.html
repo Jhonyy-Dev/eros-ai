@@ -128,15 +128,15 @@
       </button>
     </div>
     <div class="fuerza solo-registro" id="fuerza" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="pista" id="pista">clave oculta · tocá el ojo para verla</div>
+    <div class="pista" id="pista">clave oculta · toca el ojo para verla</div>
 
     <div class="solo-registro">
-      <label class="chip" for="codigo2">Repetí la clave <span class="cursor"></span></label>
+      <label class="chip" for="codigo2">Repite la clave <span class="cursor"></span></label>
       <div class="clave" id="cajaClave2">
         <div class="scan" aria-hidden="true"></div>
         <div class="visor" id="visor2" aria-hidden="true"></div>
         <input id="codigo2" name="codigo2" type="password" autocomplete="new-password" spellcheck="false"
-               autocapitalize="off" placeholder="repetila" maxlength="72">
+               autocapitalize="off" placeholder="repítela" maxlength="72">
         <button type="button" class="ojo" id="verCodigo2" aria-pressed="false" aria-label="mostrar u ocultar la clave" title="mostrar u ocultar">
           <svg class="abierto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M2.2 12S5.8 5.6 12 5.6 21.8 12 21.8 12 18.2 18.4 12 18.4 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/>
@@ -147,7 +147,7 @@
           </svg>
         </button>
       </div>
-      <div class="pista" id="pista2">clave oculta · tocá el ojo para verla</div>
+      <div class="pista" id="pista2">clave oculta · toca el ojo para verla</div>
       <div class="nota">Mínimo 8 caracteres. Una cuenta por conexión, sin teléfono.</div>
     </div>
 
@@ -195,8 +195,8 @@
 
     function actualizarPista(){
       const n = campo.value.length;
-      if (!n){ pista.innerHTML = "clave oculta · tocá el ojo para verla"; return; }
-      pista.innerHTML = (visible ? "clave <b>a la vista</b>" : "clave <b>oculta</b>") + " · " + n + " caracteres · tocá el ojo para " + (visible ? "ocultarla" : "verla");
+      if (!n){ pista.innerHTML = "clave oculta · toca el ojo para verla"; return; }
+      pista.innerHTML = (visible ? "clave <b>a la vista</b>" : "clave <b>oculta</b>") + " · " + n + " caracteres · toca el ojo para " + (visible ? "ocultarla" : "verla");
     }
 
     ojo.addEventListener('click', () => {
@@ -204,7 +204,7 @@
       ojo.setAttribute('aria-pressed', String(visible));
       if (!campo.value.length){
         cancelAnimationFrame(animando); animando = false;
-        pintar(idCampo === 'codigo' ? "k3m7pq99" : "repetila", true); actualizarPista(); return;
+        pintar(idCampo === 'codigo' ? "k3m7pq99" : "repítela", true); actualizarPista(); return;
       }
       descifrar(520);
     });
@@ -213,7 +213,7 @@
       clearTimeout(temporizador);
       if (!campo.value.length){
         cancelAnimationFrame(animando); animando = false;
-        pintar(idCampo === 'codigo' ? "k3m7pq99" : "repetila", true); actualizarPista(); return;
+        pintar(idCampo === 'codigo' ? "k3m7pq99" : "repítela", true); actualizarPista(); return;
       }
       descifrar(260);
       temporizador = setTimeout(actualizarPista, 300);
@@ -223,7 +223,7 @@
     campo.addEventListener('blur',  () => caja.classList.remove('viva'));
     window.addEventListener('load', () => {
       if (campo.value) descifrar(700);
-      else { pintar(idCampo === 'codigo' ? "k3m7pq99" : "repetila", true); actualizarPista(); }
+      else { pintar(idCampo === 'codigo' ? "k3m7pq99" : "repítela", true); actualizarPista(); }
     });
   }
 
@@ -263,6 +263,12 @@
     codigo2.required = registro;
     codigo.autocomplete = registro ? 'new-password' : 'current-password';
     malo.style.display = 'none';
+    if (registro){
+      codigo.value = '';
+      codigo2.value = '';
+      codigo.dispatchEvent(new Event('input'));
+      codigo2.dispatchEvent(new Event('input'));
+    }
     (registro ? codigo : document.getElementById('nombre')).focus();
   }
 
@@ -318,6 +324,10 @@
     llave: 'Nombre o clave incorrectos. ¿No tienes cuenta? Toca Crear cuenta.'
   };
 
+  let usuarioEscribio = false;
+  codigo.addEventListener('keydown', () => { usuarioEscribio = true; });
+  codigo2.addEventListener('keydown', () => { usuarioEscribio = true; });
+
   const params = new URLSearchParams(location.search);
   const e = params.get('error');
   if (e){
@@ -331,6 +341,17 @@
     malo.style.display = 'block';
   } else {
     modoCual('registro');
+  }
+
+  // El navegador puede autocompletar la clave guardada en el registro: la limpiamos si el usuario no tecleó.
+  if (forma.dataset.modo === 'registro'){
+    const limpiarAuto = () => {
+      if (usuarioEscribio) return;
+      if (codigo.value){ codigo.value = ''; codigo.dispatchEvent(new Event('input')); }
+      if (codigo2.value){ codigo2.value = ''; codigo2.dispatchEvent(new Event('input')); }
+    };
+    setTimeout(limpiarAuto, 120);
+    setTimeout(limpiarAuto, 400);
   }
 </script>
 </body>
