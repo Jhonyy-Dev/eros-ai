@@ -1007,7 +1007,7 @@ def vista_login(req: Request):
     html = (RAIZ / "server" / "login.html").read_text(encoding="utf-8")
     token = secrets.token_urlsafe(24)
     resp = HTMLResponse(html.replace("__CSRF__", token))
-    resp.set_cookie(COOKIE_CSRF, token, httponly=True, samesite="lax", secure=es_seguro(req), max_age=3600)
+    resp.set_cookie(COOKIE_CSRF, token, httponly=True, samesite="lax", secure=es_seguro(req), max_age=86400)
     return resp
 
 
@@ -1062,7 +1062,7 @@ def vista_registro(req: Request):
     html = (RAIZ / "server" / "login.html").read_text(encoding="utf-8")
     token = secrets.token_urlsafe(24)
     resp = HTMLResponse(html.replace("__CSRF__", token))
-    resp.set_cookie(COOKIE_CSRF, token, httponly=True, samesite="lax", secure=es_seguro(req), max_age=3600)
+    resp.set_cookie(COOKIE_CSRF, token, httponly=True, samesite="lax", secure=es_seguro(req), max_age=86400)
     return resp
 
 

@@ -116,7 +116,7 @@
       <div class="scan" aria-hidden="true"></div>
       <div class="visor" id="visor" aria-hidden="true"></div>
       <input id="codigo" name="codigo" type="password" autocomplete="current-password" spellcheck="false"
-             autocapitalize="off" placeholder="k3m7pq" maxlength="72" required>
+             autocapitalize="off" placeholder="k3m7pq99" maxlength="72" required>
       <button type="button" class="ojo" id="verCodigo" aria-pressed="false" aria-label="mostrar u ocultar la clave" title="mostrar u ocultar">
         <svg class="abierto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2.2 12S5.8 5.6 12 5.6 21.8 12 21.8 12 18.2 18.4 12 18.4 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/>
@@ -204,7 +204,7 @@
       ojo.setAttribute('aria-pressed', String(visible));
       if (!campo.value.length){
         cancelAnimationFrame(animando); animando = false;
-        pintar(idCampo === 'codigo' ? "k3m7pq" : "repetila", true); actualizarPista(); return;
+        pintar(idCampo === 'codigo' ? "k3m7pq99" : "repetila", true); actualizarPista(); return;
       }
       descifrar(520);
     });
@@ -213,7 +213,7 @@
       clearTimeout(temporizador);
       if (!campo.value.length){
         cancelAnimationFrame(animando); animando = false;
-        pintar(idCampo === 'codigo' ? "k3m7pq" : "repetila", true); actualizarPista(); return;
+        pintar(idCampo === 'codigo' ? "k3m7pq99" : "repetila", true); actualizarPista(); return;
       }
       descifrar(260);
       temporizador = setTimeout(actualizarPista, 300);
@@ -223,7 +223,7 @@
     campo.addEventListener('blur',  () => caja.classList.remove('viva'));
     window.addEventListener('load', () => {
       if (campo.value) descifrar(700);
-      else { pintar(idCampo === 'codigo' ? "k3m7pq" : "repetila", true); actualizarPista(); }
+      else { pintar(idCampo === 'codigo' ? "k3m7pq99" : "repetila", true); actualizarPista(); }
     });
   }
 
@@ -269,7 +269,23 @@
   tabEntrar.addEventListener('click', () => modoCual('login'));
   tabCrear.addEventListener('click', () => modoCual('registro'));
 
-  forma.addEventListener('submit', () => {
+  forma.addEventListener('submit', (ev) => {
+    if (forma.dataset.modo === 'registro'){
+      if (codigo.value.length < 8){
+        ev.preventDefault();
+        malo.textContent = mensajes.clave;
+        malo.style.display = 'block';
+        codigo.focus();
+        return;
+      }
+      if (codigo.value !== codigo2.value){
+        ev.preventDefault();
+        malo.textContent = mensajes.nocoincide;
+        malo.style.display = 'block';
+        codigo2.focus();
+        return;
+      }
+    }
     document.getElementById('cajaClave').classList.remove('viva');
     document.getElementById('cajaClave').classList.add('bien');
     if (forma.dataset.modo === 'registro'){
@@ -298,8 +314,8 @@
     prisa: 'Muchos intentos seguidos. Espera un momento.',
     tomado: 'Ese alias ya está tomado. Usa otro o entra con su clave.',
     otrollave: 'Ese alias existe y la clave es de otra persona.',
-    mala: 'Ese alias existe, pero la clave no coincide.',
-    llave: 'Nombre o clave incorrectos.'
+    mala: 'Nombre o clave incorrectos. ¿No tienes cuenta? Toca Crear cuenta.',
+    llave: 'Nombre o clave incorrectos. ¿No tienes cuenta? Toca Crear cuenta.'
   };
 
   const params = new URLSearchParams(location.search);
@@ -313,7 +329,7 @@
     }
     malo.textContent = texto || mensajes.llave;
     malo.style.display = 'block';
-  } else if (location.pathname === '/registro'){
+  } else {
     modoCual('registro');
   }
 </script>
